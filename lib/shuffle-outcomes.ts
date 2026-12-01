@@ -2,18 +2,18 @@ import { randomInt } from "crypto";
 import {
   REWARD_OFFCHAIN,
   REWARD_USDT,
-} from "@/lib/arcadex-rewards";
+  SHUFFLE_VAULT_USDT,
+} from "@/lib/shuffle-vault";
 
 /** USDT on Celo uses 6 decimals. */
 export const USDT_DECIMALS = 6;
 
 /**
- * Hard daily USDT spend ceiling (human units). Must be ≥ jackpot (1) so the
- * 1 USDT prize can still pay. Soft odds target ~0.35 on non-jackpot days at
- * 10k shuffles; the hard gate stops further USDT once this is hit.
+ * Hard daily USDT spend ceiling (human units).
+ * Spec §4 example: ~$40 expected out per 1k entries — default leaves headroom.
  */
 export const SHUFFLE_DAILY_USDT_BUDGET = Number(
-  process.env.SHUFFLE_DAILY_USDT_BUDGET?.trim() || "1"
+  process.env.SHUFFLE_DAILY_USDT_BUDGET?.trim() || "50"
 );
 
 /** Integer micro-USDT (6 decimals) helpers for budget math. */
@@ -45,17 +45,10 @@ export interface ShuffleOutcomeDef {
 }
 
 /**
- * Weight base chosen so rare odds are exact integers:
- * 1/15k, 1/10k, 1/2k all divide 30_000.
- *
- * At 10k daily shuffles (soft EV, before hard daily cap):
- * - 1 USDT @ 1/15k     → ~0.67 expected (often blocked by daily cap)
- * - 0.05 USDT @ 1/10k  → ~0.05
- * - 0.001 USDT @ 3%    → ~0.30  (maximizes unique USDT winners)
- * - Infinite Spark @ 1/2k → ~5 winners
- * Non-jackpot USDT ≈ 0.35/day; hard cap clamps total spend to budget.
+ * Paid ShuffleVault odds from docs/shuffle-spec.md §4.
+ * Weights sum to 200 → exact 5% / 10% / 20% / 20% / 22.5% / 22.5%.
  */
-export const SHUFFLE_WEIGHT_TOTAL = 30_000;
+export const SHUFFLE_WEIGHT_TOTAL = 200;
 
 /**
  * Server-only odds table. Client may mirror labels for theater, but never
@@ -63,40 +56,40 @@ export const SHUFFLE_WEIGHT_TOTAL = 30_000;
  */
 export const SHUFFLE_OUTCOMES: ShuffleOutcomeDef[] = [
   {
-    id: "usdt_1",
+    id: "usdt_040",
     type: "usdt",
-    amount: 1,
-    weight: 2, // 2/30000 = 1/15000
-    label: "1 USDT",
+    amount: 0.4,
+    weight: 10, // 10/200 = 5%
+    label: "0.40 USDT",
     sub: "Jackpot",
     glyph: "Ⓤ",
     rarity: "legendary",
   },
   {
-    id: "usdt_p05",
+    id: "usdt_020",
     type: "usdt",
-    amount: 0.05,
-    weight: 3, // 3/30000 = 1/10000
-    label: "0.05 USDT",
+    amount: 0.2,
+    weight: 20, // 20/200 = 10%
+    label: "0.20 USDT",
     sub: "Big win",
     glyph: "Ⓤ",
     rarity: "rare",
   },
   {
-    id: "usdt_p001",
-    type: "usdt",
-    amount: 0.001,
-    weight: 900, // 900/30000 = 3%
-    label: "0.001 USDT",
-    sub: "Small win",
-    glyph: "Ⓤ",
-    rarity: "uncommon",
-  },
-  {
-    id: "spark",
+    id: "spark1",
     type: "spark",
     amount: null,
-    weight: 15, // 15/30000 = 1/2000
+    weight: 40, // 40/200 = 20%
+    label: "Infinite Spark",
+    sub: "Unlimited plays · 24h",
+    glyph: "⚡",
+    rarity: "spark",
+  },
+  {
+    id: "spark2",
+    type: "spark",
+    amount: null,
+    weight: 40, // 40/200 = 20% (combined Spark = 40%)
     label: "Infinite Spark",
     sub: "Unlimited plays · 24h",
     glyph: "⚡",
@@ -106,7 +99,7 @@ export const SHUFFLE_OUTCOMES: ShuffleOutcomeDef[] = [
     id: "blnt1",
     type: "none",
     amount: null,
-    weight: 14_540,
+    weight: 45, // 45/200 = 22.5%
     label: "Better luck next time",
     sub: "Try again tomorrow",
     glyph: "✦",
@@ -116,7 +109,7 @@ export const SHUFFLE_OUTCOMES: ShuffleOutcomeDef[] = [
     id: "blnt2",
     type: "none",
     amount: null,
-    weight: 14_540,
+    weight: 45, // 45/200 = 22.5% (combined BLNT = 45%)
     label: "Better luck next time",
     sub: "So close!",
     glyph: "✦",
@@ -161,7 +154,9 @@ export function pickShuffleOutcome(opts: {
     if (o.amount == null) return false;
     return usdtToMicro(o.amount) <= remainingMicro;
   });
-  return secureWeightedPick(pool.length > 0 ? pool : SHUFFLE_OUTCOMES.filter((o) => o.type !== "usdt"));
+  return secureWeightedPick(
+    pool.length > 0 ? pool : SHUFFLE_OUTCOMES.filter((o) => o.type !== "usdt")
+  );
 }
 
 export function outcomeToOnChainReward(outcome: ShuffleOutcomeDef): {
@@ -172,7 +167,7 @@ export function outcomeToOnChainReward(outcome: ShuffleOutcomeDef): {
   if (outcome.type === "usdt" && outcome.amount != null) {
     return {
       rewardMode: REWARD_USDT,
-      rewardTarget: "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      rewardTarget: SHUFFLE_VAULT_USDT,
       rewardAmount: usdtToBaseUnits(outcome.amount),
     };
   }

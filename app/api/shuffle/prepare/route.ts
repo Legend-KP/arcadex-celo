@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
 import { getAddress, type Address, type Hex } from "viem";
-import { isArcadeXRewardsConfigured } from "@/lib/arcadex-rewards";
 import {
-  readSpinNonce,
-  readStreakProgress,
-} from "@/lib/arcadex-rewards-verify";
+  REWARD_USDT,
+  isShuffleVaultConfigured,
+} from "@/lib/shuffle-vault";
+import {
+  readVaultAvailableUSDT,
+  readVaultCanEnter,
+  readVaultCampaignId,
+  readVaultEntryFee,
+  readVaultEntriesOpen,
+  readVaultHasShuffledToday,
+  readVaultPendingWin,
+  readVaultResultSigner,
+  readVaultShuffleNonce,
+} from "@/lib/shuffle-vault-verify";
 import { DEFAULT_SHUFFLE_CAMPAIGN_ID } from "@/lib/daily-play-mode";
 import {
   checkRateLimit,
@@ -28,7 +38,7 @@ import {
   pickShuffleOutcome,
   usdtToMicro,
 } from "@/lib/shuffle-outcomes";
-import { signShuffleSpin } from "@/lib/shuffle-sign";
+import { getSpinSignerAddress, signShuffleSpin } from "@/lib/shuffle-sign";
 import { isWalletAddress, normalizeWalletAddress } from "@/lib/wallet-address";
 
 export const dynamic = "force-dynamic";
@@ -42,9 +52,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (!isArcadeXRewardsConfigured()) {
+    if (!isShuffleVaultConfigured()) {
       return NextResponse.json(
-        { error: "Rewards contract not configured.", code: "NOT_CONFIGURED" },
+        { error: "ShuffleVault is not configured.", code: "NOT_CONFIGURED" },
         { status: 503 }
       );
     }
@@ -55,7 +65,7 @@ export async function POST(request: Request) {
     };
 
     const rawWallet = body.walletAddress?.trim() ?? "";
-    const campaignId =
+    const requestedCampaignId =
       typeof body.campaignId === "number" && Number.isFinite(body.campaignId)
         ? body.campaignId
         : DEFAULT_SHUFFLE_CAMPAIGN_ID;
@@ -77,23 +87,55 @@ export async function POST(request: Request) {
       wallet
     );
 
-    const progress = await readStreakProgress(wallet, campaignId);
-    if (!progress.campaign.active || progress.campaign.cancelled) {
-      return NextResponse.json(
-        { error: "Shuffle campaign is not active.", code: "INACTIVE" },
-        { status: 400 }
-      );
-    }
-    if (Number(progress.campaign.campaignType) !== 1) {
+    const [onChainCampaignId, entriesOpen, resultSigner, entryFee, canEnter, shuffledToday] =
+      await Promise.all([
+        readVaultCampaignId(),
+        readVaultEntriesOpen(),
+        readVaultResultSigner(),
+        readVaultEntryFee(),
+        readVaultCanEnter(wallet),
+        readVaultHasShuffledToday(wallet),
+      ]);
+
+    const campaignId = Number(onChainCampaignId);
+    if (requestedCampaignId !== campaignId) {
       return NextResponse.json(
         {
-          error: "Campaign is not a SHUFFLE campaign. Configure campaign 2 on-chain.",
-          code: "WRONG_TYPE",
+          error: `Active vault campaign is ${campaignId}.`,
+          code: "WRONG_CAMPAIGN",
+          campaignId,
         },
         { status: 400 }
       );
     }
-    if (!progress.canCheckIn) {
+
+    if (!entriesOpen || entryFee === 0n) {
+      return NextResponse.json(
+        {
+          error: "Shuffle entries are not open yet.",
+          code: "ENTRIES_CLOSED",
+        },
+        { status: 503 }
+      );
+    }
+
+    if (
+      resultSigner === "0x0000000000000000000000000000000000000000" ||
+      resultSigner.toLowerCase() !== getSpinSignerAddress().toLowerCase()
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Vault resultSigner is not set to the server signing key. Call setResultSigner first.",
+          code: "SIGNER_MISMATCH",
+          resultSigner,
+          serverSigner: getSpinSignerAddress(),
+        },
+        { status: 503 }
+      );
+    }
+
+    if (!canEnter || shuffledToday) {
       return NextResponse.json(
         {
           error: "Already shuffled today. Come back after the daily interval.",
@@ -103,7 +145,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const nonceBig = await readSpinNonce(wallet, campaignId);
+    const pendingWin = await readVaultPendingWin(wallet);
+    const nonceBig = await readVaultShuffleNonce(wallet);
     const nonce = Number(nonceBig);
 
     const existing = await getShufflePending(wallet, campaignId, nonce);
@@ -118,34 +161,53 @@ export async function POST(request: Request) {
         await bindShufflePendingDevice(wallet, campaignId, nonce, deviceHash);
       }
       return withDeviceCookie(
-        NextResponse.json(formatPrepareResponse(existing)),
+        NextResponse.json(
+          formatPrepareResponse(existing, entryFee.toString())
+        ),
         setCookie
       );
     }
 
     const remainingMicro = await getShuffleUsdtBudgetRemainingMicro();
-    let outcome = pickShuffleOutcome({
-      remainingUsdt: microToUsdt(remainingMicro),
-    });
+    const availableOnChain = await readVaultAvailableUSDT();
+    const remainingUsdt = Math.min(
+      microToUsdt(remainingMicro),
+      Number(availableOnChain) / 1e6
+    );
+
+    let outcome = pickShuffleOutcome({ remainingUsdt });
+
+    // Never sign a second USDT win while one is still claimable.
+    if (pendingWin.pending && outcome.type === "usdt") {
+      outcome = pickShuffleOutcome({ remainingUsdt: 0 });
+    }
 
     const reservationKey = shuffleUsdtReservationKey(wallet, campaignId, nonce);
     const deadline = BigInt(nowSec + SIGNATURE_TTL_SEC);
 
     if (outcome.type === "usdt" && outcome.amount != null) {
       const amountMicro = usdtToMicro(outcome.amount);
-      const reserved = await reserveShuffleUsdtBudget({
-        amountMicro,
-        reservationKey,
-        expiresAtMs: Number(deadline) * 1000,
-      });
-
-      if (!reserved.ok) {
-        // Daily cap hit between read and reserve — fall back to non-USDT.
+      if (BigInt(amountMicro) > availableOnChain) {
         outcome = pickShuffleOutcome({ remainingUsdt: 0 });
+      } else {
+        const reserved = await reserveShuffleUsdtBudget({
+          amountMicro,
+          reservationKey,
+          expiresAtMs: Number(deadline) * 1000,
+        });
+
+        if (!reserved.ok) {
+          outcome = pickShuffleOutcome({ remainingUsdt: 0 });
+        }
       }
     }
 
     const onChain = outcomeToOnChainReward(outcome);
+    if (onChain.rewardMode === REWARD_USDT && pendingWin.pending) {
+      outcome = pickShuffleOutcome({ remainingUsdt: 0 });
+      Object.assign(onChain, outcomeToOnChainReward(outcome));
+    }
+
     const player = getAddress(wallet) as Address;
 
     const signature = await signShuffleSpin({
@@ -177,7 +239,7 @@ export async function POST(request: Request) {
     await saveShufflePending(record);
 
     return withDeviceCookie(
-      NextResponse.json(formatPrepareResponse(record)),
+      NextResponse.json(formatPrepareResponse(record, entryFee.toString())),
       setCookie
     );
   } catch (err) {
@@ -187,7 +249,7 @@ export async function POST(request: Request) {
   }
 }
 
-function formatPrepareResponse(record: ShufflePendingRecord) {
+function formatPrepareResponse(record: ShufflePendingRecord, entryFee: string) {
   return {
     ok: true,
     campaignId: record.campaignId,
@@ -197,6 +259,7 @@ function formatPrepareResponse(record: ShufflePendingRecord) {
     rewardMode: record.rewardMode,
     rewardTarget: record.rewardTarget,
     rewardAmount: record.rewardAmount,
+    entryFee,
     outcome: {
       id: record.outcomeId,
       type: record.outcomeType,

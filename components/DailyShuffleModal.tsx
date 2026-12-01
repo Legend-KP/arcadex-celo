@@ -13,6 +13,7 @@ import { formatChainError } from "@/lib/celo-public-client";
 import { DEFAULT_SHUFFLE_CAMPAIGN_ID } from "@/lib/daily-play-mode";
 import {
   claimDailyShuffleReward,
+  fetchVaultShuffleStatus,
   performDailyShuffle,
   type ShufflePrepareResult,
   type ShuffleTheaterCard,
@@ -20,7 +21,6 @@ import {
 import { playShuffleSound } from "@/lib/shuffle-sound";
 import { playSuccessSfx, playTouchSfx } from "@/lib/sfx";
 import {
-  fetchStreakStatus,
   refreshSessionFromCheckIn,
   type StreakStatus,
 } from "@/lib/streak-client";
@@ -61,11 +61,10 @@ const TICKET_TONES = [
   "periwinkle",
 ] as const;
 
-/** Intro preview — the three USDT prizes, then flip to ?. */
+/** Intro preview — paid ShuffleVault USDT tiers, then flip to ?. */
 const INTRO_USDT_PREVIEW = [
-  { tone: "lavender" as const, label: "1 USDT" },
-  { tone: "mint" as const, label: "0.05 USDT" },
-  { tone: "blush" as const, label: "0.001 USDT" },
+  { tone: "lavender" as const, label: "0.40 USDT" },
+  { tone: "mint" as const, label: "0.20 USDT" },
 ];
 
 const SHOWCASE_MS = 3800;
@@ -250,10 +249,7 @@ export default function DailyShuffleModal({
     }
 
     // Safety net: if already done, close immediately — never show Shuffle UI.
-    if (
-      hasShuffleDoneToday(walletAddress, campaignId) ||
-      (status && !status.canCheckIn && status.lastCheckInAt > 0)
-    ) {
+    if (hasShuffleDoneToday(walletAddress, campaignId)) {
       markShuffleDoneToday(walletAddress, campaignId);
       onCompleteRef.current({
         day: status?.currentDay || 1,
@@ -264,6 +260,22 @@ export default function DailyShuffleModal({
     }
 
     let cancelled = false;
+    fetchVaultShuffleStatus(walletAddress)
+      .then((vault) => {
+        if (cancelled) return;
+        if (vault.shuffledToday || !vault.canEnter) {
+          markShuffleDoneToday(walletAddress, campaignId);
+          onCompleteRef.current({
+            day: status?.currentDay || 1,
+            milestone: false,
+            infiniteSparkGranted: false,
+          });
+        }
+      })
+      .catch(() => {
+        // ignore — button path still checks before MiniPay
+      });
+
     setIntroFaceUp(true);
     setIntroFlipping(false);
 
@@ -311,12 +323,14 @@ export default function DailyShuffleModal({
       await enterAfterAlreadyDone(status);
       return true;
     }
-    const fresh = await fetchStreakStatus(walletAddress, campaignId, {
-      fresh: true,
-    });
-    if (!fresh.canCheckIn && fresh.lastCheckInAt > 0) {
-      await enterAfterAlreadyDone(fresh);
-      return true;
+    try {
+      const vault = await fetchVaultShuffleStatus(walletAddress);
+      if (vault.shuffledToday || !vault.canEnter) {
+        await enterAfterAlreadyDone(status);
+        return true;
+      }
+    } catch {
+      // prepare/enter will still enforce on-chain gates
     }
     return false;
   }
@@ -329,14 +343,6 @@ export default function DailyShuffleModal({
     try {
       // Never prompt MiniPay if today is already done.
       if (await recoverIfAlreadyDone()) return;
-
-      const fresh = await fetchStreakStatus(walletAddress, campaignId, {
-        fresh: true,
-      });
-      if (!fresh.canCheckIn) {
-        await enterAfterAlreadyDone(fresh);
-        return;
-      }
 
       const { prepare, sync } = await performDailyShuffle(
         walletAddress,
@@ -444,7 +450,7 @@ export default function DailyShuffleModal({
           Daily Jackpot
         </h2>
         <p className="daily-shuffle-sub">
-          One no-cost shuffle per day (resets 00:00 UTC).
+          One shuffle per day for 0.05 USDT (resets 00:00 UTC).
         </p>
 
         {phase === "intro" || phase === "busy" ? (

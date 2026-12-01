@@ -1,0 +1,17 @@
+---
+description: ShuffleVault integration belongs only on ui/v2; main stays on ArcadeXRewards
+alwaysApply: true
+---
+
+# ShuffleVault deployment plan
+
+- Do **not** wire `ShuffleVault` into the main app (`main`) directly.
+- Integrate the new ShuffleVault contract only on the existing **`ui/v2`** branch.
+- Keep production Shuffle on **`ArcadeXRewards`** on `main` until that branch is ready.
+- App/API changes for paid entry (`enterAndShuffle`, EIP-3009 auth, vault EIP-712 domain, prepare/sync) belong on `ui/v2`, not on `main`.
+- Contract source under `contracts/` / `contract-deploy/` may live on either branch; client wiring must not land on `main` first.
+
+```text
+❌ BAD: update lib/shuffle-client.ts / shuffle-sign.ts /api/shuffle/* on main for ShuffleVault
+✅ GOOD: leave main on ArcadeXRewards; do vault client integration on ui/v2
+```

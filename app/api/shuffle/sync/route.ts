@@ -3,9 +3,9 @@ import type { Hash } from "viem";
 import {
   REWARD_OFFCHAIN,
   REWARD_USDT,
-  isArcadeXRewardsConfigured,
-} from "@/lib/arcadex-rewards";
-import { verifySpinTx } from "@/lib/arcadex-rewards-verify";
+  isShuffleVaultConfigured,
+} from "@/lib/shuffle-vault";
+import { verifyVaultEnterAndShuffleTx } from "@/lib/shuffle-vault-verify";
 import { DEFAULT_SHUFFLE_CAMPAIGN_ID } from "@/lib/daily-play-mode";
 import {
   checkRateLimit,
@@ -45,9 +45,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (!isArcadeXRewardsConfigured()) {
+    if (!isShuffleVaultConfigured()) {
       return NextResponse.json(
-        { error: "Rewards contract not configured.", code: "NOT_CONFIGURED" },
+        { error: "ShuffleVault is not configured.", code: "NOT_CONFIGURED" },
         { status: 503 }
       );
     }
@@ -100,16 +100,26 @@ export async function POST(request: Request) {
 
     let verified;
     try {
-      verified = await verifySpinTx(wallet, txHash as Hash, campaignId);
+      verified = await verifyVaultEnterAndShuffleTx(
+        wallet,
+        txHash as Hash,
+        campaignId
+      );
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Invalid spin transaction.";
+        err instanceof Error ? err.message : "Invalid shuffle transaction.";
       return NextResponse.json(
         { error: message, code: "INVALID_TX" },
         { status: 400 }
       );
     }
 
+    if (Number(verified.nonce) !== nonce) {
+      return NextResponse.json(
+        { error: "On-chain nonce does not match prepared outcome.", code: "MISMATCH" },
+        { status: 400 }
+      );
+    }
     if (Number(verified.rewardMode) !== pending.rewardMode) {
       return NextResponse.json(
         { error: "On-chain reward does not match prepared outcome.", code: "MISMATCH" },
@@ -214,12 +224,13 @@ export async function POST(request: Request) {
       needsClaim,
       infiniteSparkGranted,
       reward,
+      entryFee: verified.entryFee.toString(),
     });
   } catch (err) {
     if (err instanceof StreakSyncError) {
       return NextResponse.json(
         { error: err.message, code: err.code },
-        { status: err.code === "TX_ALREADY_USED" ? 409 : 400 }
+        { status: 400 }
       );
     }
     const message =

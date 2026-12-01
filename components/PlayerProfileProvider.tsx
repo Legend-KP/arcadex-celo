@@ -20,6 +20,8 @@ import {
   hasShuffleDoneToday,
   markShuffleDoneToday,
 } from "@/lib/shuffle-done-today";
+import { fetchVaultShuffleStatus } from "@/lib/shuffle-client";
+import { isShuffleVaultConfigured } from "@/lib/shuffle-vault";
 import {
   hasSeenOnboarding,
   markOnboardingSeen,
@@ -65,6 +67,17 @@ import {
   hasValidWalletSession,
 } from "@/lib/wallet-session-client";
 import { PlayerProfile } from "@/types";
+
+async function canOpenDailyShuffle(wallet: string, campaignId: number) {
+  if (hasShuffleDoneToday(wallet, campaignId)) return false;
+  if (!isShuffleVaultConfigured()) return false;
+  try {
+    const vault = await fetchVaultShuffleStatus(wallet);
+    return vault.canEnter && !vault.shuffledToday;
+  } catch {
+    return false;
+  }
+}
 
 interface PlayerProfileContextValue {
   playerId: string;
@@ -166,7 +179,7 @@ export default function PlayerProfileProvider({
 
   const refreshStreakStatus = useCallback(async () => {
     const wallet = walletAddress || getCachedWallet();
-    if (!wallet || !isArcadeXRewardsConfigured()) {
+    if (!wallet) {
       setStreakStatus(null);
       return;
     }
@@ -174,8 +187,35 @@ export default function PlayerProfileProvider({
       const config = await fetchDailyPlayConfig();
       setDailyPlayMode(config.mode);
       setDailyCampaignId(config.campaignId);
+      if (config.shuffle) {
+        // ShuffleVault path — do not gate on ArcadeXRewards campaign progress.
+        const open = await canOpenDailyShuffle(wallet, config.campaignId);
+        setStreakStatus({
+          configured: true,
+          campaignId: config.campaignId,
+          currentDay: 1,
+          lastCheckInAt: open ? 0 : Math.floor(Date.now() / 1000),
+          milestoneReached: false,
+          onChainClaimed: false,
+          canCheckIn: open,
+          streakWouldReset: false,
+          campaign: {
+            active: true,
+            campaignType: 1,
+            requiredDays: 1,
+            minIntervalSeconds: 86400,
+            rewardMode: 0,
+            resetAfterMilestone: false,
+          },
+        });
+        return;
+      }
+      if (!isArcadeXRewardsConfigured()) {
+        setStreakStatus(null);
+        return;
+      }
       const status = await fetchStreakStatus(wallet, config.campaignId, {
-        fresh: config.shuffle,
+        fresh: true,
       });
       setStreakStatus(status);
     } catch {
@@ -243,31 +283,64 @@ export default function PlayerProfileProvider({
       pendingWalletRef.current = wallet;
 
       try {
-        // Sign-in: ArcadeXRewards checkIn/spin → session JWT.
-        if (isArcadeXRewardsConfigured()) {
-          // Runtime config (Cloudflare vars) — do not rely on build-time NEXT_PUBLIC alone.
-          const config = await fetchDailyPlayConfig({ fresh: true });
-          if (cancelled) return;
-          setDailyPlayMode(config.mode);
-          setDailyCampaignId(config.campaignId);
+        // Sign-in: ShuffleVault enterAndShuffle or ArcadeXRewards checkIn → session JWT.
+        const config = await fetchDailyPlayConfig({ fresh: true });
+        if (cancelled) return;
+        setDailyPlayMode(config.mode);
+        setDailyCampaignId(config.campaignId);
 
+        if (config.shuffle && isShuffleVaultConfigured()) {
+          const shuffleOpen = await canOpenDailyShuffle(
+            wallet,
+            config.campaignId
+          );
+          if (cancelled) return;
+
+          setStreakStatus({
+            configured: true,
+            campaignId: config.campaignId,
+            currentDay: 1,
+            lastCheckInAt: shuffleOpen ? 0 : Math.floor(Date.now() / 1000),
+            milestoneReached: false,
+            onChainClaimed: false,
+            canCheckIn: shuffleOpen,
+            streakWouldReset: false,
+            campaign: {
+              active: true,
+              campaignType: 1,
+              requiredDays: 1,
+              minIntervalSeconds: 86400,
+              rewardMode: 0,
+              resetAfterMilestone: false,
+            },
+          });
+
+          if (!shuffleOpen) {
+            markShuffleDoneToday(wallet, config.campaignId);
+          }
+
+          if (shuffleOpen) {
+            clearWalletSessionToken();
+            setShowCheckIn(true);
+            setIsReady(true);
+            return;
+          }
+
+          if (!hasValidWalletSession(wallet)) {
+            try {
+              await ensureWalletSession(wallet);
+            } catch {
+              // Continue into the app; API calls may prompt auth later.
+            }
+          }
+        } else if (isArcadeXRewardsConfigured()) {
           const status = await fetchStreakStatus(wallet, config.campaignId, {
             fresh: true,
           });
           if (cancelled) return;
           setStreakStatus(status);
 
-          const shuffleAlreadyDone =
-            config.shuffle &&
-            (hasShuffleDoneToday(wallet, config.campaignId) ||
-              (!status.canCheckIn && status.lastCheckInAt > 0));
-
-          if (shuffleAlreadyDone) {
-            markShuffleDoneToday(wallet, config.campaignId);
-          }
-
-          // Shuffle UI only when today is still available — never reopen if done.
-          if (status.canCheckIn && !shuffleAlreadyDone) {
+          if (status.canCheckIn) {
             clearWalletSessionToken();
             setShowCheckIn(true);
             setIsReady(true);
@@ -283,8 +356,7 @@ export default function PlayerProfileProvider({
                 err.code === "NEED_CHECKIN"
               ) {
                 clearWalletSessionToken();
-                // Already done today: restore session silently — do not show Shuffle UI.
-                if (!status.canCheckIn || shuffleAlreadyDone) {
+                if (!status.canCheckIn) {
                   try {
                     await ensureWalletSession(wallet);
                   } catch {
@@ -409,21 +481,26 @@ export default function PlayerProfileProvider({
         wallet = normalizeWalletAddress(wallet);
 
         if (!hasValidWalletSession(wallet)) {
-          if (isArcadeXRewardsConfigured()) {
-            const config = await fetchDailyPlayConfig();
-            setDailyPlayMode(config.mode);
-            setDailyCampaignId(config.campaignId);
+          const config = await fetchDailyPlayConfig();
+          setDailyPlayMode(config.mode);
+          setDailyCampaignId(config.campaignId);
+          if (config.shuffle && isShuffleVaultConfigured()) {
+            const shuffleOpen = await canOpenDailyShuffle(
+              wallet,
+              config.campaignId
+            );
+            if (shuffleOpen) {
+              setShowCheckIn(true);
+              throw new Error("Complete today's shuffle first.");
+            }
+          } else if (isArcadeXRewardsConfigured()) {
             const status = await fetchStreakStatus(wallet, config.campaignId, {
               fresh: true,
             });
             setStreakStatus(status);
-            if (status.canCheckIn && !hasShuffleDoneToday(wallet, config.campaignId)) {
+            if (status.canCheckIn) {
               setShowCheckIn(true);
-              throw new Error(
-                config.shuffle
-                  ? "Complete today's shuffle first."
-                  : "Complete today's check-in first."
-              );
+              throw new Error("Complete today's check-in first.");
             }
           }
           await ensureWalletSession(wallet);

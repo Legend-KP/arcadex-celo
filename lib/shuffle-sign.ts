@@ -5,7 +5,7 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { celo } from "viem/chains";
-import { ARCADEX_REWARDS_CONTRACT_ADDRESS } from "@/lib/arcadex-rewards";
+import { SHUFFLE_VAULT_CONTRACT_ADDRESS } from "@/lib/shuffle-vault";
 
 const SPIN_TYPES = {
   Spin: [
@@ -21,17 +21,18 @@ const SPIN_TYPES = {
 
 function getSpinSignerPrivateKey(): Hex {
   const raw =
+    process.env.SHUFFLE_VAULT_RESULT_PRIVATE_KEY?.trim() ||
     process.env.SPIN_RESULT_PRIVATE_KEY?.trim() ||
     process.env.PRIVATE_KEY?.trim() ||
     "";
   if (!raw) {
     throw new Error(
-      "SPIN_RESULT_PRIVATE_KEY (or PRIVATE_KEY for test) is not configured."
+      "SHUFFLE_VAULT_RESULT_PRIVATE_KEY (or SPIN_RESULT_PRIVATE_KEY) is not configured."
     );
   }
   const normalized = raw.startsWith("0x") ? raw : `0x${raw}`;
   if (!/^0x[0-9a-fA-F]{64}$/.test(normalized)) {
-    throw new Error("SPIN_RESULT_PRIVATE_KEY is not a valid private key.");
+    throw new Error("Shuffle result private key is not a valid private key.");
   }
   return normalized as Hex;
 }
@@ -39,6 +40,13 @@ function getSpinSignerPrivateKey(): Hex {
 export function getSpinSignerAddress(): Address {
   return privateKeyToAccount(getSpinSignerPrivateKey()).address;
 }
+
+const vaultDomain = {
+  name: "ShuffleVault",
+  version: "1",
+  chainId: celo.id,
+  verifyingContract: SHUFFLE_VAULT_CONTRACT_ADDRESS,
+} as const;
 
 export async function signShuffleSpin(params: {
   player: Address;
@@ -52,12 +60,7 @@ export async function signShuffleSpin(params: {
   const account = privateKeyToAccount(getSpinSignerPrivateKey());
 
   return account.signTypedData({
-    domain: {
-      name: "ArcadeXRewards",
-      version: "1",
-      chainId: celo.id,
-      verifyingContract: ARCADEX_REWARDS_CONTRACT_ADDRESS,
-    },
+    domain: vaultDomain,
     types: SPIN_TYPES,
     primaryType: "Spin",
     message: {
@@ -82,12 +85,7 @@ export function hashShuffleSpin(params: {
   deadline: bigint;
 }): Hex {
   return hashTypedData({
-    domain: {
-      name: "ArcadeXRewards",
-      version: "1",
-      chainId: celo.id,
-      verifyingContract: ARCADEX_REWARDS_CONTRACT_ADDRESS,
-    },
+    domain: vaultDomain,
     types: SPIN_TYPES,
     primaryType: "Spin",
     message: {

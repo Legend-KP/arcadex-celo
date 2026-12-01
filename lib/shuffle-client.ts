@@ -2,19 +2,20 @@
 
 import type { Address, Hex } from "viem";
 import {
-  claimShuffleRewardOnChain,
-  spinOnChain,
-} from "@/lib/arcadex-rewards-spin";
-import { DEFAULT_SHUFFLE_CAMPAIGN_ID } from "@/lib/daily-play-mode";
+  claimVaultRewardOnChain,
+  enterAndShuffleOnVault,
+} from "@/lib/shuffle-vault-spin";
 import {
-  clearCachedStreakStatus,
-} from "@/lib/streak-client-cache";
+  readVaultCanEnter,
+  readVaultHasShuffledToday,
+} from "@/lib/shuffle-vault-verify";
+import { DEFAULT_SHUFFLE_CAMPAIGN_ID } from "@/lib/daily-play-mode";
+import { clearCachedStreakStatus } from "@/lib/streak-client-cache";
 import {
   hasShuffleDoneToday,
   markShuffleDoneToday,
 } from "@/lib/shuffle-done-today";
 import {
-  fetchStreakStatus,
   isAlreadyCheckedInError,
   refreshSessionFromCheckIn,
   type StreakStatus,
@@ -40,6 +41,7 @@ export type ShufflePrepareResult = {
   rewardMode: number;
   rewardTarget: Address;
   rewardAmount: string;
+  entryFee: string;
   outcome: {
     id: string;
     type: "usdt" | "spark" | "none";
@@ -108,9 +110,20 @@ export async function syncShuffleSpin(opts: {
   return data;
 }
 
+export async function fetchVaultShuffleStatus(walletAddress: string): Promise<{
+  canEnter: boolean;
+  shuffledToday: boolean;
+}> {
+  const [canEnter, shuffledToday] = await Promise.all([
+    readVaultCanEnter(walletAddress),
+    readVaultHasShuffledToday(walletAddress),
+  ]);
+  return { canEnter, shuffledToday };
+}
+
 /**
- * Primary MiniPay sign-in when NEXT_PUBLIC_DAILY_PLAY_MODE=shuffle:
- * prepare → spin() → sync JWT (+ optional Infinite Spark).
+ * Paid Daily Shuffle on ShuffleVault:
+ * prepare → USDT ReceiveWithAuthorization + enterAndShuffle → sync JWT.
  */
 export async function performDailyShuffle(
   walletAddress: string,
@@ -124,22 +137,31 @@ export async function performDailyShuffle(
     throw new Error("Already shuffled today. Come back after the daily interval.");
   }
 
-  const preStatus = await fetchStreakStatus(walletAddress, campaignId, {
-    fresh: true,
-  });
-  if (!preStatus.canCheckIn) {
-    markShuffleDoneToday(walletAddress, campaignId);
-    try {
-      await refreshSessionFromCheckIn(walletAddress, campaignId);
-    } catch {
-      // ignore
+  try {
+    const status = await fetchVaultShuffleStatus(walletAddress);
+    if (!status.canEnter || status.shuffledToday) {
+      markShuffleDoneToday(walletAddress, campaignId);
+      try {
+        await refreshSessionFromCheckIn(walletAddress, campaignId);
+      } catch {
+        // ignore — session refresh is best-effort for vault mode
+      }
+      throw new Error("Already shuffled today. Come back after the daily interval.");
     }
-    throw new Error("Already shuffled today. Come back after the daily interval.");
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      err.message.includes("Already shuffled today")
+    ) {
+      throw err;
+    }
+    // If RPC read fails, prepare will still enforce on-chain gates.
   }
 
   try {
     const prepare = await prepareDailyShuffle(walletAddress, campaignId);
-    const { txHash } = await spinOnChain({
+    const entryFee = BigInt(prepare.entryFee || "0");
+    const { txHash } = await enterAndShuffleOnVault({
       campaignId: prepare.campaignId,
       rewardMode: prepare.rewardMode,
       rewardTarget: prepare.rewardTarget,
@@ -147,6 +169,8 @@ export async function performDailyShuffle(
       nonce: BigInt(prepare.nonce),
       deadline: BigInt(prepare.deadline),
       signature: prepare.signature,
+      entryFee,
+      maxEntryFee: entryFee,
     });
     const sync = await syncShuffleSpin({
       walletAddress,
@@ -168,10 +192,8 @@ export async function performDailyShuffle(
     }
 
     try {
-      const status = await fetchStreakStatus(walletAddress, campaignId, {
-        fresh: true,
-      });
-      if (!status.canCheckIn && status.lastCheckInAt > 0) {
+      const status = await fetchVaultShuffleStatus(walletAddress);
+      if (status.shuffledToday || !status.canEnter) {
         markShuffleDoneToday(walletAddress, campaignId);
         await refreshSessionFromCheckIn(walletAddress, campaignId);
       }
@@ -183,9 +205,9 @@ export async function performDailyShuffle(
 }
 
 export async function claimDailyShuffleReward(
-  campaignId: number = DEFAULT_SHUFFLE_CAMPAIGN_ID
+  _campaignId: number = DEFAULT_SHUFFLE_CAMPAIGN_ID
 ) {
-  return claimShuffleRewardOnChain(campaignId);
+  return claimVaultRewardOnChain();
 }
 
 export type { StreakStatus };
