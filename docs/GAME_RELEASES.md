@@ -59,8 +59,9 @@ ArcadeX launched on MiniPay with these five titles:
 | 20 | Bee Brave | 2026-11-08 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
 | 21 | 2048 Bubbles | 2026-11-10 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
 | 22 | Quake Cannon | 2026-11-18 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
+| 23 | Water Sort | 2026-12-01 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
 
-**Live titles: 22** (5 at launch + 17 after; as of 2026-11-25)
+**Live titles: 23** (5 at launch + 18 after; as of 2026-12-01)
 
 ---
 
@@ -70,7 +71,6 @@ ArcadeX launched on MiniPay with these five titles:
 | --- | --- |
 | Defend the Tower | 2026-10-02 |
 | Restaurant Empire | 2026-10-02 |
-| Water Pour | 2026-10-30 |
 
 ---
 

@@ -78,6 +78,11 @@ const ROOT_GAME_LOGOS: Record<string, string> = {
   "bee-brave": "/games/bee-logo.webp",
   beebrave: "/games/bee-logo.webp",
   bee: "/games/bee-logo.webp",
+  water: "/games/water-logo.webp",
+  "water-sort": "/games/water-logo.webp",
+  watersort: "/games/water-logo.webp",
+  "water-pour": "/games/water-logo.webp",
+  waterpour: "/games/water-logo.webp",
 };
 
 /** Remote URLs stay. Local /games, /thumbnails, and /tutorials URLs must exist on disk. */
@@ -155,6 +160,13 @@ function resolveRootLogo(game: Game): string | null {
     (!isFirestoreAutoId(id) && id.includes("pile"))
   ) {
     return ROOT_GAME_LOGOS["perfect-pile"];
+  }
+
+  if (
+    nameSlug.includes("water") ||
+    (!isFirestoreAutoId(id) && id.includes("water"))
+  ) {
+    return ROOT_GAME_LOGOS.water;
   }
 
   return null;
@@ -236,6 +248,7 @@ const LOCAL_PREVIEW_VIDEO_FOLDERS = new Set([
   "perfect-pile",
   "bee-brave",
   "quake-cannon",
+  "water",
 ]);
 
 /** Name/id aliases that map onto a preview-video folder slug. */
@@ -287,6 +300,10 @@ const PREVIEW_VIDEO_FOLDER_ALIASES: Record<string, string> = {
   quakecannon: "quake-cannon",
   quake: "quake-cannon",
   cannon: "quake-cannon",
+  "water-sort": "water",
+  watersort: "water",
+  "water-pour": "water",
+  waterpour: "water",
 };
 
 export type GameVideoSources = {
@@ -439,6 +456,16 @@ function resolvePreviewVideoFolder(game: Game): string | null {
       LOCAL_PREVIEW_VIDEO_FOLDERS.has("quake-cannon")
     ) {
       return "quake-cannon";
+    }
+    if (
+      (raw.includes("water") ||
+        raw.includes("water-sort") ||
+        raw.includes("watersort") ||
+        raw.includes("water-pour") ||
+        raw.includes("waterpour")) &&
+      LOCAL_PREVIEW_VIDEO_FOLDERS.has("water")
+    ) {
+      return "water";
     }
   }
 
