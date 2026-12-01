@@ -54,7 +54,7 @@ export interface ActivityLeaderboardEntry {
  * - play: each game start
  * - active day: first activity on a UTC calendar day
  * - tx: Tx Hub gas-only sign-in (not check-in / shuffle)
- * - spend unit: one $0.05 paid action (Infinite Spark $0.10 = 2 units)
+ * - spend unit: one $0.05 paid action (Infinite Spark $0.20 = 4 units)
  *
  * Streak ladder grants pass absolute XP into recordActivityEvent as "streak";
  * the server converts that into spend units so the board still shows the grant amount.

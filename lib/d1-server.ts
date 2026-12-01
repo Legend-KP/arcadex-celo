@@ -892,8 +892,8 @@ export async function activateInfiniteSparkOnServer(
     throw err;
   }
 
-  recordActivityEventBestEffort(wallet, "spend", { spendUnits: 2 });
-  recordDailyXpSpendBestEffort(wallet, 2);
+  recordActivityEventBestEffort(wallet, "spend", { spendUnits: 4 });
+  recordDailyXpSpendBestEffort(wallet, 4);
 
   return {
     state: nextState,

@@ -792,8 +792,8 @@ export async function activateInfiniteSparkOnServer(
     throw err;
   }
 
-  recordActivityEventBestEffort(wallet, "spend", { spendUnits: 2 });
-  scheduleWorkerWork(recordDailyXpBoardEvent(wallet, "spend", { spendUnits: 2 }));
+  recordActivityEventBestEffort(wallet, "spend", { spendUnits: 4 });
+  scheduleWorkerWork(recordDailyXpBoardEvent(wallet, "spend", { spendUnits: 4 }));
 
   return {
     state: nextState,
