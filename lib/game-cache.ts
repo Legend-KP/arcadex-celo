@@ -22,8 +22,8 @@ export const GAMES_API_CACHE_CONTROL =
 
 const CATALOG_GEN_KV_KEY = "cache:gamesCatalog:gen";
 const CATALOG_GEN_KV_TTL_SEC = 60 * 60 * 24 * 7;
-/** Public subset only (live + Coming Soon). v2 — do not store hidden/test. */
-const CATALOG_PUBLIC_KV_KEY = "cache:gamesCatalog:public:v2";
+/** Public subset only (live + Coming Soon). v3 — includes testGames array. */
+const CATALOG_PUBLIC_KV_KEY = "cache:gamesCatalog:public:v3";
 /** Legacy key from pre-public-filter cache — delete on bump so stale full lists die. */
 const CATALOG_LIST_KV_KEY_LEGACY = "cache:gamesCatalog:list:v1";
 const CATALOG_PUBLIC_KV_TTL_SEC = CATALOG_GEN_KV_TTL_SEC;
@@ -183,7 +183,8 @@ export async function readSharedPublicCatalog(): Promise<PublicCatalogSnapshot |
       testGameId?: string | null;
     };
     if (!Array.isArray(parsed.games) || parsed.games.length === 0) return null;
-    const testGames = Array.isArray(parsed.testGames) ? parsed.testGames : [];
+    if (!Array.isArray(parsed.testGames)) return null;
+    const testGames = parsed.testGames;
     return {
       games: parsed.games,
       testGames,
@@ -331,7 +332,9 @@ export async function republishCatalogSnapshot(
   } catch {
     // Best-effort legacy cleanup.
   }
-  return setCachedFullGameList(fullGames, true);
+  const snap = setCachedFullGameList(fullGames, false);
+  await persistSharedPublicCatalog(snap);
+  return snap;
 }
 
 /** Clear single-doc cache first, then list (invalidation order). */
@@ -347,6 +350,7 @@ export function invalidateGameCache(gameId?: string): void {
   }
   fullGameListEntry = null;
   publicGameListEntry = null;
+  cachedTestGames = [];
   cachedTestGameId = null;
   invalidateGameFlagsCache(gameId);
 }
