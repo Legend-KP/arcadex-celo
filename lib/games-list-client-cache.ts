@@ -1,4 +1,4 @@
-import { Game } from "@/types";
+import { Game, TestGameSummary } from "@/types";
 
 const STORAGE_KEY = "arcadex_games_list_v1";
 const SESSION_FRESH_KEY = "arcadex_games_list_fetched_at";
@@ -9,6 +9,7 @@ export const GAMES_LIST_CLIENT_REFRESH_MS = 120_000;
 export type CachedGamesPayload = {
   games: Game[];
   playCounts: Record<string, number>;
+  testGames?: TestGameSummary[];
   testGameId?: string | null;
   fetchedAt: number;
 };

@@ -53,6 +53,7 @@ export async function GET(request: Request) {
       {
         games: catalog.games,
         playCounts: catalog.playCounts,
+        testGames: catalog.testGames,
         testGameId: catalog.testGameId,
       },
       {

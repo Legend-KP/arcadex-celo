@@ -1,7 +1,12 @@
 "use client";
 
+<<<<<<< Updated upstream
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Game, gameHasContestLive, gameIsLive, gameIsTest } from "@/types";
+=======
+import { useEffect, useMemo, useState } from "react";
+import { Game, TestGameSummary, gameHasContestLive, gameIsLive } from "@/types";
+>>>>>>> Stashed changes
 import AchievementsView from "@/components/AchievementsView";
 import ActivityLeaderboardButton from "@/components/ActivityLeaderboardButton";
 import ActivityLeaderboardView from "@/components/ActivityLeaderboardView";
@@ -252,8 +257,8 @@ export default function HomePage() {
   const [playCounts, setPlayCounts] = useState<Record<string, number>>(() => {
     return readCachedGamesList()?.playCounts ?? {};
   });
-  const [testGameId, setTestGameId] = useState<string | null>(() => {
-    return readCachedGamesList()?.testGameId ?? null;
+  const [testGames, setTestGames] = useState<TestGameSummary[]>(() => {
+    return readCachedGamesList()?.testGames ?? [];
   });
   const [loading, setLoading] = useState(() => !readCachedGamesList());
   const [error, setError] = useState("");
@@ -317,13 +322,15 @@ export default function HomePage() {
 
         const nextGames = data.games ?? [];
         const nextPlayCounts = data.playCounts ?? {};
-        const nextTestGameId = data.testGameId ?? null;
+        const nextTestGames = data.testGames ?? [];
+        const nextTestGameId = data.testGameId ?? nextTestGames[0]?.id ?? null;
         setGames(nextGames);
         setPlayCounts(nextPlayCounts);
-        setTestGameId(nextTestGameId);
+        setTestGames(nextTestGames);
         writeCachedGamesList({
           games: nextGames,
           playCounts: nextPlayCounts,
+          testGames: nextTestGames,
           testGameId: nextTestGameId,
           fetchedAt: Date.now(),
         });
@@ -524,7 +531,7 @@ export default function HomePage() {
         onEditName={openEditName}
         playerName={playerName}
         walletAddress={walletAddress}
-        testGameId={testGameId}
+        testGames={testGames}
       />
 
       <div className="home-shell">

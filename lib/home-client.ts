@@ -1,4 +1,4 @@
-import { Game, PlayerProfile, SparkSnapshot, StoredSparkState } from "@/types";
+import { Game, PlayerProfile, SparkSnapshot, StoredSparkState, TestGameSummary } from "@/types";
 import {
   isWalletAddress,
   normalizeWalletAddress,
@@ -8,6 +8,7 @@ import { walletAuthHeaders } from "@/lib/wallet-session-client";
 export type HomeShellPayload = {
   games: Game[];
   playCounts: Record<string, number>;
+  testGames: TestGameSummary[];
   testGameId: string | null;
   user: PlayerProfile | null;
   state: StoredSparkState | null;
@@ -54,6 +55,7 @@ export async function fetchHomeShell(
     const payload: HomeShellPayload = {
       games: data.games ?? [],
       playCounts: data.playCounts ?? {},
+      testGames: Array.isArray(data.testGames) ? data.testGames : [],
       testGameId: data.testGameId ?? null,
       user: data.user ?? null,
       state: data.state ?? null,

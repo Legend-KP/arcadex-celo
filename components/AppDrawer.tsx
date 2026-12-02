@@ -11,12 +11,18 @@ import {
   TERMS_URL,
 } from "@/lib/app-footer-links";
 import {
+  isTestModeUnlocked,
   unlockTestGame,
+  unlockTestMode,
   verifyTestGamePassword,
 } from "@/lib/test-game-access";
 import { isDailyXpUiEnabled } from "@/lib/feature-flags";
 import { useClaimUiOverlay } from "@/lib/use-ui-overlay-gate";
+<<<<<<< Updated upstream
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+=======
+import type { TestGameSummary } from "@/types";
+>>>>>>> Stashed changes
 
 export type AppView =
   | "home"
@@ -55,7 +61,7 @@ interface AppDrawerProps {
   onEditName: () => void;
   playerName: string;
   walletAddress: string;
-  testGameId?: string | null;
+  testGames?: TestGameSummary[];
 }
 
 function truncateWallet(wallet: string): string {
@@ -73,21 +79,25 @@ export default function AppDrawer({
   onEditName,
   playerName,
   walletAddress,
-  testGameId = null,
+  testGames = [],
 }: AppDrawerProps) {
   const router = useRouter();
   const [testOpen, setTestOpen] = useState(false);
+  const [testUnlocked, setTestUnlocked] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [showPw, setShowPw] = useState(false);
   useBodyScrollLock(open || testOpen);
 
-  useClaimUiOverlay("test-access", Boolean(testOpen && testGameId));
+  const hasTestGames = testGames.length > 0;
+
+  useClaimUiOverlay("test-access", Boolean(testOpen && hasTestGames));
 
   function openTest() {
     setPassword("");
     setError("");
     setShowPw(false);
+    setTestUnlocked(isTestModeUnlocked());
     setTestOpen(true);
     onClose();
   }
@@ -99,82 +109,140 @@ export default function AppDrawer({
   }
 
   function submitTestPassword() {
-    if (!testGameId) return;
+    if (!hasTestGames) return;
     if (!verifyTestGamePassword(password)) {
       setError("Wrong password.");
       setPassword("");
       return;
     }
-    unlockTestGame(testGameId);
+    unlockTestMode();
+    setPassword("");
+    setError("");
+    setTestUnlocked(true);
+  }
+
+  function openTestGame(gameId: string) {
+    unlockTestGame(gameId);
     closeTest();
-    router.push(`/game/${testGameId}`);
+    router.push(`/game/${gameId}`);
   }
 
   const testModal =
-    testOpen && testGameId ? (
+    testOpen && hasTestGames ? (
       <div
         className="test-access-backdrop"
         onClick={closeTest}
         role="presentation"
       >
         <div
-          className="test-access-popup"
+          className={`test-access-popup${testUnlocked ? " test-access-popup--list" : ""}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="test-access-title"
           onClick={(e) => e.stopPropagation()}
         >
-          <h2 id="test-access-title" className="test-access-popup__title">
-            Test access
-          </h2>
-          <p className="test-access-popup__subtitle">
-            Enter the password to open the test game.
-          </p>
-          <div className="form-group" style={{ textAlign: "left", marginBottom: 12 }}>
-            <label className="form-label" htmlFor="test-game-password">
-              Password
-            </label>
-            <div className="pw-wrap">
-              <input
-                id="test-game-password"
-                className={`form-input ${error ? "input-error" : ""}`}
-                type={showPw ? "text" : "password"}
-                placeholder="Enter password"
-                value={password}
-                autoFocus
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setError("");
-                }}
-                onKeyDown={(e) => e.key === "Enter" && submitTestPassword()}
-              />
-              <button
-                className="pw-toggle"
-                onClick={() => setShowPw((v) => !v)}
-                type="button"
-                tabIndex={-1}
-              >
-                {showPw ? "🙈" : "👁"}
-              </button>
-            </div>
-            {error ? <p className="error-msg">{error}</p> : null}
-          </div>
-          <div className="test-access-popup__actions">
-            <button
-              type="button"
-              className="test-access-popup__btn test-access-popup__btn--ghost"
-              onClick={closeTest}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="test-access-popup__btn"
-              onClick={submitTestPassword}
-            >
-              Continue
-            </button>
-          </div>
+          {testUnlocked ? (
+            <>
+              <h2 id="test-access-title" className="test-access-popup__title">
+                Test games
+              </h2>
+              <p className="test-access-popup__subtitle">
+                Select a game currently live for testing.
+              </p>
+              <div className="test-access-list" role="list">
+                {testGames.map((game) => {
+                  const imageSrc =
+                    game.logo || game.thumbnail || game.fallbackImage;
+                  return (
+                    <div
+                      key={game.id}
+                      className="test-access-item"
+                      role="listitem"
+                    >
+                      <img
+                        src={imageSrc}
+                        alt={game.name}
+                        className="test-access-item__img"
+                      />
+                      <span className="test-access-item__name">
+                        {game.name}
+                      </span>
+                      <button
+                        type="button"
+                        className="test-access-item__open"
+                        onClick={() => openTestGame(game.id)}
+                      >
+                        Open
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="test-access-popup__actions">
+                <button
+                  type="button"
+                  className="test-access-popup__btn test-access-popup__btn--ghost"
+                  onClick={closeTest}
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 id="test-access-title" className="test-access-popup__title">
+                Test access
+              </h2>
+              <p className="test-access-popup__subtitle">
+                Enter the password to view games live for testing.
+              </p>
+              <div className="form-group" style={{ textAlign: "left", marginBottom: 12 }}>
+                <label className="form-label" htmlFor="test-game-password">
+                  Password
+                </label>
+                <div className="pw-wrap">
+                  <input
+                    id="test-game-password"
+                    className={`form-input ${error ? "input-error" : ""}`}
+                    type={showPw ? "text" : "password"}
+                    placeholder="Enter password"
+                    value={password}
+                    autoFocus
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setError("");
+                    }}
+                    onKeyDown={(e) => e.key === "Enter" && submitTestPassword()}
+                  />
+                  <button
+                    className="pw-toggle"
+                    onClick={() => setShowPw((v) => !v)}
+                    type="button"
+                    tabIndex={-1}
+                  >
+                    {showPw ? "🙈" : "👁"}
+                  </button>
+                </div>
+                {error ? <p className="error-msg">{error}</p> : null}
+              </div>
+              <div className="test-access-popup__actions">
+                <button
+                  type="button"
+                  className="test-access-popup__btn test-access-popup__btn--ghost"
+                  onClick={closeTest}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="test-access-popup__btn"
+                  onClick={submitTestPassword}
+                >
+                  Continue
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     ) : null;
@@ -288,7 +356,7 @@ export default function AppDrawer({
           >
             Tutorial
           </button>
-          {testGameId ? (
+          {hasTestGames ? (
             <button
               type="button"
               className="app-drawer__footer-link app-drawer__footer-link--button"

@@ -363,6 +363,7 @@ export async function fetchGameFromServer(id: string): Promise<Game | null> {
   }
 }
 
+<<<<<<< Updated upstream
 /**
  * After create / update / delete / reorder: one Firestore list, bump gen,
  * write public KV so other devices see Hide / Go-live without a home stampede.
@@ -373,6 +374,8 @@ async function republishAfterMutation(): Promise<Game[]> {
   return games;
 }
 
+=======
+>>>>>>> Stashed changes
 export async function createGameOnServer(
   data: Omit<Game, "id" | "createdAt">
 ): Promise<string> {
@@ -381,6 +384,7 @@ export async function createGameOnServer(
   const sortOrder = data.sortOrder ?? prependGameSortOrder(existing);
   const now = Date.now();
 
+<<<<<<< Updated upstream
   let payload: Omit<Game, "id" | "createdAt"> = { ...data, sortOrder };
   if (payload.isTest === true) {
     payload = { ...payload, active: true, live: true };
@@ -392,6 +396,9 @@ export async function createGameOnServer(
     payload.isTest !== true &&
     typeof payload.newArrivalAt !== "number"
   ) {
+=======
+  if (payload.live !== false && typeof payload.newArrivalAt !== "number") {
+>>>>>>> Stashed changes
     payload = { ...payload, newArrivalAt: now };
   }
 
@@ -433,6 +440,7 @@ export async function updateGameOnServer(
   id: string,
   data: Partial<Omit<Game, "id">>
 ): Promise<void> {
+<<<<<<< Updated upstream
   let patch = { ...data };
   const existing =
     patch.live !== undefined || patch.isTest !== undefined
@@ -459,6 +467,9 @@ export async function updateGameOnServer(
     existing?.isTest === true &&
     patch.live !== false &&
     (patch.live === true || existing.live !== false);
+=======
+  const patch: Partial<Omit<Game, "id">> = { ...data };
+>>>>>>> Stashed changes
   if (
     (becomingPublicLive || leavingTestWhileLive) &&
     typeof patch.newArrivalAt !== "number"

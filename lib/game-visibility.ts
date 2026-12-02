@@ -1,4 +1,4 @@
-import { Game } from "@/types";
+import { Game, TestGameSummary } from "@/types";
 
 /** Reachable by id (test games stay password-gated in the UI). */
 export function isGameVisible(game: Game): boolean {
@@ -14,12 +14,27 @@ export function isGameInPublicCatalog(game: Game): boolean {
   return game.active !== false && game.isTest !== true;
 }
 
+export function toTestGameSummary(game: Game): TestGameSummary {
+  return {
+    id: game.id,
+    name: game.name,
+    logo: game.logo,
+    thumbnail: game.thumbnail,
+    fallbackImage: game.fallbackImage,
+  };
+}
+
 export function publicCatalogFromFull(games: Game[]): {
   games: Game[];
+  testGames: TestGameSummary[];
   testGameId: string | null;
 } {
+  const testGames = games
+    .filter((g) => g.isTest === true)
+    .map(toTestGameSummary);
   return {
     games: games.filter(isGameInPublicCatalog),
-    testGameId: games.find((g) => g.isTest === true)?.id ?? null,
+    testGames,
+    testGameId: testGames[0]?.id ?? null,
   };
 }

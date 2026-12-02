@@ -471,8 +471,8 @@ export default function AdminPortal() {
             <span>Live for testing</span>
             <span className="form-checkbox-hint">
               Checked: hidden from the arcade; reachable only via the footer Test
-              button (password protected). Only one game can be in test mode —
-              enabling this clears it on any other game.
+              button (password protected). Multiple games can be in test mode at
+              the same time.
             </span>
           </label>
           <label className="form-checkbox">
@@ -599,8 +599,8 @@ export default function AdminPortal() {
                     <span>Live for testing</span>
                     <span className="form-checkbox-hint">
                       Checked: hidden from the arcade; reachable only via the footer Test
-                      button (password protected). Only one game can be in test mode —
-                      enabling this clears it on any other game.
+                      button (password protected). Multiple games can be in test mode at
+                      the same time.
                     </span>
                   </label>
                   <label className="form-checkbox">

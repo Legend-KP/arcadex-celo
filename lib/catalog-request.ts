@@ -4,13 +4,19 @@ import {
   fetchPublicCatalogFromServer,
 } from "@/lib/firestore-server";
 import { withFirestoreReadCounter } from "@/lib/firestore-read-counter";
+<<<<<<< Updated upstream
+=======
+import { publicCatalogFromFull, toTestGameSummary } from "@/lib/game-visibility";
+>>>>>>> Stashed changes
 import { fetchGamePlayCountsForIds } from "@/lib/player-backend";
-import { Game } from "@/types";
+import { Game, TestGameSummary } from "@/types";
 
 export type CatalogListPayload = {
   games: Game[];
   playCounts: Record<string, number>;
-  /** Id of the single test game, if any — not included in public `games`. */
+  /** Games marked Live for testing — not included in public `games`. */
+  testGames: TestGameSummary[];
+  /** Legacy first test game id, if any. */
   testGameId: string | null;
   firestoreReads: number;
   cacheHit: boolean;
@@ -20,6 +26,20 @@ export async function loadCatalogListForRequest(
   request: Request
 ): Promise<CatalogListPayload> {
   const isAdmin = await verifyAdminRequest(request);
+<<<<<<< Updated upstream
+=======
+  const adminTestGames = isAdmin
+    ? games.filter((g) => g.isTest === true).map(toTestGameSummary)
+    : [];
+  const catalog = isAdmin
+    ? {
+        games,
+        testGames: adminTestGames,
+        testGameId: adminTestGames[0]?.id ?? null,
+      }
+    : publicCatalogFromFull(games);
+  const visible = catalog.games;
+>>>>>>> Stashed changes
 
   if (isAdmin) {
     const { result: games, firestoreReads } = await withFirestoreReadCounter(() =>
@@ -63,6 +83,7 @@ export async function loadCatalogListForRequest(
   return {
     games: catalog.games,
     playCounts,
+    testGames: catalog.testGames,
     testGameId: catalog.testGameId,
     firestoreReads,
     cacheHit: firestoreReads === 0,

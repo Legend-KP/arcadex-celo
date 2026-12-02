@@ -75,6 +75,14 @@ export interface GameGatingFlags {
   contestEndsAt?: number;
 }
 
+export interface TestGameSummary {
+  id: string;
+  name: string;
+  logo?: string;
+  thumbnail: string;
+  fallbackImage: string;
+}
+
 export interface Game {
   id: string;
   name: string;
@@ -86,7 +94,7 @@ export interface Game {
   active: boolean;
   /**
    * When true, the game is hidden from the public arcade and only reachable
-   * via the footer Test button (password gated). Only one game may be test at a time.
+   * via the footer Test button (password gated). Multiple games may be in test mode at once.
    */
   isTest?: boolean;
   /** When false, the game is visible but shows "Coming Soon" and cannot be played. Defaults to true. */
