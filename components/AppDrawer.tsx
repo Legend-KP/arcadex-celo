@@ -18,11 +18,8 @@ import {
 } from "@/lib/test-game-access";
 import { isDailyXpUiEnabled } from "@/lib/feature-flags";
 import { useClaimUiOverlay } from "@/lib/use-ui-overlay-gate";
-<<<<<<< Updated upstream
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
-=======
 import type { TestGameSummary } from "@/types";
->>>>>>> Stashed changes
 
 export type AppView =
   | "home"

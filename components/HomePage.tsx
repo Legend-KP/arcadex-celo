@@ -1,12 +1,13 @@
 "use client";
 
-<<<<<<< Updated upstream
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Game, gameHasContestLive, gameIsLive, gameIsTest } from "@/types";
-=======
-import { useEffect, useMemo, useState } from "react";
-import { Game, TestGameSummary, gameHasContestLive, gameIsLive } from "@/types";
->>>>>>> Stashed changes
+import {
+  Game,
+  TestGameSummary,
+  gameHasContestLive,
+  gameIsLive,
+  gameIsTest,
+} from "@/types";
 import AchievementsView from "@/components/AchievementsView";
 import ActivityLeaderboardButton from "@/components/ActivityLeaderboardButton";
 import ActivityLeaderboardView from "@/components/ActivityLeaderboardView";

@@ -3,6 +3,7 @@ import {
   getCachedGameDoc,
   getCachedFullGameList,
   getCachedPublicGameList,
+  getCachedTestGames,
   getCachedTestGameId,
   readSharedPublicCatalog,
   getCatalogEpoch,
@@ -281,7 +282,11 @@ export async function fetchPublicCatalogFromServer(): Promise<PublicCatalogSnaps
 
   const memPublic = getCachedPublicGameList();
   if (memPublic) {
-    return { games: memPublic, testGameId: getCachedTestGameId() };
+    return {
+      games: memPublic,
+      testGames: getCachedTestGames(),
+      testGameId: getCachedTestGameId(),
+    };
   }
 
   const shared = await readSharedPublicCatalog();
@@ -292,7 +297,11 @@ export async function fetchPublicCatalogFromServer(): Promise<PublicCatalogSnaps
   if (isFirestoreCircuitOpen()) {
     const stale = getStalePublicGameListFallback();
     if (stale) {
-      return { games: stale, testGameId: getCachedTestGameId() };
+      return {
+        games: stale,
+        testGames: getCachedTestGames(),
+        testGameId: getCachedTestGameId(),
+      };
     }
   }
 
@@ -315,7 +324,11 @@ export async function fetchPublicCatalogFromServer(): Promise<PublicCatalogSnaps
     } catch (err) {
       const stale = getStalePublicGameListFallback();
       if (stale) {
-        return { games: stale, testGameId: getCachedTestGameId() };
+        return {
+          games: stale,
+          testGames: getCachedTestGames(),
+          testGameId: getCachedTestGameId(),
+        };
       }
       throw err;
     } finally {
@@ -363,7 +376,6 @@ export async function fetchGameFromServer(id: string): Promise<Game | null> {
   }
 }
 
-<<<<<<< Updated upstream
 /**
  * After create / update / delete / reorder: one Firestore list, bump gen,
  * write public KV so other devices see Hide / Go-live without a home stampede.
@@ -374,8 +386,6 @@ async function republishAfterMutation(): Promise<Game[]> {
   return games;
 }
 
-=======
->>>>>>> Stashed changes
 export async function createGameOnServer(
   data: Omit<Game, "id" | "createdAt">
 ): Promise<string> {
@@ -384,11 +394,9 @@ export async function createGameOnServer(
   const sortOrder = data.sortOrder ?? prependGameSortOrder(existing);
   const now = Date.now();
 
-<<<<<<< Updated upstream
   let payload: Omit<Game, "id" | "createdAt"> = { ...data, sortOrder };
   if (payload.isTest === true) {
     payload = { ...payload, active: true, live: true };
-    await clearTestFlagOnOtherGames(existing, null);
   }
   // Stamp New Arrival only for public live creates (not test / Coming Soon).
   if (
@@ -396,9 +404,6 @@ export async function createGameOnServer(
     payload.isTest !== true &&
     typeof payload.newArrivalAt !== "number"
   ) {
-=======
-  if (payload.live !== false && typeof payload.newArrivalAt !== "number") {
->>>>>>> Stashed changes
     payload = { ...payload, newArrivalAt: now };
   }
 
@@ -424,23 +429,10 @@ export async function createGameOnServer(
   return id;
 }
 
-async function clearTestFlagOnOtherGames(
-  games: Game[],
-  keepId: string | null
-): Promise<void> {
-  const others = games.filter(
-    (g) => g.isTest === true && (keepId === null || g.id !== keepId)
-  );
-  for (const other of others) {
-    await patchGameOnFirestore(other.id, { isTest: false });
-  }
-}
-
 export async function updateGameOnServer(
   id: string,
   data: Partial<Omit<Game, "id">>
 ): Promise<void> {
-<<<<<<< Updated upstream
   let patch = { ...data };
   const existing =
     patch.live !== undefined || patch.isTest !== undefined
@@ -448,8 +440,6 @@ export async function updateGameOnServer(
       : null;
 
   if (patch.isTest === true) {
-    const games = await fetchAllGamesFromServer();
-    await clearTestFlagOnOtherGames(games, id);
     patch = { ...patch, active: true, live: true };
   }
 
@@ -467,9 +457,6 @@ export async function updateGameOnServer(
     existing?.isTest === true &&
     patch.live !== false &&
     (patch.live === true || existing.live !== false);
-=======
-  const patch: Partial<Omit<Game, "id">> = { ...data };
->>>>>>> Stashed changes
   if (
     (becomingPublicLive || leavingTestWhileLive) &&
     typeof patch.newArrivalAt !== "number"

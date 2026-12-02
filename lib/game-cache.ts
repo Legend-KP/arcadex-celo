@@ -1,4 +1,4 @@
-import { Game } from "@/types";
+import { Game, TestGameSummary } from "@/types";
 import { publicCatalogFromFull } from "@/lib/game-visibility";
 import { invalidateGameFlagsCache } from "@/lib/rtdb-cache";
 import { getWorkerKv } from "@/lib/worker-kv";
@@ -30,6 +30,7 @@ const CATALOG_PUBLIC_KV_TTL_SEC = CATALOG_GEN_KV_TTL_SEC;
 
 export type PublicCatalogSnapshot = {
   games: Game[];
+  testGames: TestGameSummary[];
   testGameId: string | null;
 };
 
@@ -42,6 +43,7 @@ type CacheEntry<T> = {
 let fullGameListEntry: CacheEntry<Game[]> | null = null;
 /** Public subset — home / MiniPay. */
 let publicGameListEntry: CacheEntry<Game[]> | null = null;
+let cachedTestGames: TestGameSummary[] = [];
 let cachedTestGameId: string | null = null;
 
 const gameDocEntries = new Map<string, CacheEntry<Game>>();
@@ -112,6 +114,7 @@ export function getCachedPublicGameList(): Game[] | null {
       value: snap.games,
       expiresAt: fullGameListEntry.expiresAt,
     };
+    cachedTestGames = snap.testGames;
     cachedTestGameId = snap.testGameId;
     return snap.games;
   }
@@ -137,6 +140,7 @@ export function setCachedFullGameList(
 
   fullGameListEntry = { value: games, expiresAt };
   publicGameListEntry = { value: publicSnap.games, expiresAt };
+  cachedTestGames = publicSnap.testGames;
   cachedTestGameId = publicSnap.testGameId;
   lastGoodFullGameList = games;
   lastGoodPublicGameList = publicSnap.games;
@@ -175,13 +179,18 @@ export async function readSharedPublicCatalog(): Promise<PublicCatalogSnapshot |
     if (!raw) return null;
     const parsed = JSON.parse(raw) as {
       games?: Game[];
+      testGames?: TestGameSummary[];
       testGameId?: string | null;
     };
     if (!Array.isArray(parsed.games) || parsed.games.length === 0) return null;
+    const testGames = Array.isArray(parsed.testGames) ? parsed.testGames : [];
     return {
       games: parsed.games,
+      testGames,
       testGameId:
-        typeof parsed.testGameId === "string" ? parsed.testGameId : null,
+        typeof parsed.testGameId === "string"
+          ? parsed.testGameId
+          : (testGames[0]?.id ?? null),
     };
   } catch {
     return null;
@@ -386,12 +395,17 @@ export function warmPublicCatalogMemory(
 ): PublicCatalogSnapshot {
   const expiresAt = Date.now() + GAME_LIST_TTL_MS;
   publicGameListEntry = { value: snapshot.games, expiresAt };
+  cachedTestGames = snapshot.testGames;
   cachedTestGameId = snapshot.testGameId;
   lastGoodPublicGameList = snapshot.games;
   for (const game of snapshot.games) {
     setCachedGameDoc(game.id, game);
   }
   return snapshot;
+}
+
+export function getCachedTestGames(): TestGameSummary[] {
+  return cachedTestGames;
 }
 
 export function isFirestoreCircuitOpen(): boolean {
