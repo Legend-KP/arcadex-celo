@@ -152,7 +152,7 @@ export async function verifyVaultEnterAndShuffleTx(
   }
 
   let result: VerifiedVaultShuffle | null = null;
-  let entryFee = 0n;
+  let entryFee = BigInt(0);
 
   for (const log of receipt.logs) {
     if (

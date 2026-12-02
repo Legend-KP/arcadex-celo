@@ -52,7 +52,7 @@ export async function enterAndShuffleOnVault(opts: {
   if (!isShuffleVaultConfigured()) {
     throw new Error("ShuffleVault is not configured yet.");
   }
-  if (opts.entryFee <= 0n) {
+  if (opts.entryFee <= BigInt(0)) {
     throw new Error("Shuffle entry fee is not configured on-chain yet.");
   }
 
@@ -66,7 +66,7 @@ export async function enterAndShuffleOnVault(opts: {
     throw new Error("No wallet account available.");
   }
 
-  const validAfter = 0n;
+  const validAfter = BigInt(0);
   const validBefore = BigInt(Math.floor(Date.now() / 1000) + 15 * 60);
   const authNonce = randomAuthNonce();
   const maxEntryFee = opts.maxEntryFee ?? opts.entryFee;

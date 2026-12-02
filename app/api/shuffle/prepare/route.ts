@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!entriesOpen || entryFee === 0n) {
+    if (!entriesOpen || entryFee === BigInt(0)) {
       return NextResponse.json(
         {
           error: "Shuffle entries are not open yet.",
