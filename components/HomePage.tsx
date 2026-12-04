@@ -201,7 +201,7 @@ function HorizontalGameRow({
 }
 
 export default function HomePage() {
-  const { playerName, walletAddress, openOnboarding, openEditName } =
+  const { playerName, walletAddress, openOnboarding, openEditName, openShuffle } =
     usePlayerProfile();
   const [games, setGames] = useState<Game[]>(() => {
     return readCachedGamesList()?.games ?? [];
@@ -378,6 +378,7 @@ export default function HomePage() {
         view={view}
         onNavigate={setView}
         onOpenSparks={openSparkPanel}
+        onOpenShuffle={openShuffle}
         onOpenTutorial={openOnboarding}
         onEditName={openEditName}
         playerName={playerName}

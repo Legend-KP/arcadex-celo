@@ -45,6 +45,8 @@ interface DailyShuffleModalProps {
   walletAddress: string;
   campaignId?: number;
   status: StreakStatus | null;
+  manual?: boolean;
+  onClose?: () => void;
   onComplete: (result: {
     day: number;
     milestone: boolean;
@@ -206,6 +208,8 @@ export default function DailyShuffleModal({
   walletAddress,
   campaignId: campaignIdProp,
   status,
+  manual = false,
+  onClose,
   onComplete,
 }: DailyShuffleModalProps) {
   const [mounted, setMounted] = useState(false);
@@ -248,8 +252,9 @@ export default function DailyShuffleModal({
       return;
     }
 
-    // Safety net: if already done, close immediately — never show Shuffle UI.
-    if (hasShuffleDoneToday(walletAddress, campaignId)) {
+    // Safety net: if already done, close immediately — never auto-show Shuffle UI.
+    // When opened manually from the left panel, keep the modal open.
+    if (!manual && hasShuffleDoneToday(walletAddress, campaignId)) {
       markShuffleDoneToday(walletAddress, campaignId);
       onCompleteRef.current({
         day: status?.currentDay || 1,
@@ -260,21 +265,23 @@ export default function DailyShuffleModal({
     }
 
     let cancelled = false;
-    fetchVaultShuffleStatus(walletAddress)
-      .then((vault) => {
-        if (cancelled) return;
-        if (vault.shuffledToday || !vault.canEnter) {
-          markShuffleDoneToday(walletAddress, campaignId);
-          onCompleteRef.current({
-            day: status?.currentDay || 1,
-            milestone: false,
-            infiniteSparkGranted: false,
-          });
-        }
-      })
-      .catch(() => {
-        // ignore — button path still checks before MiniPay
-      });
+    if (!manual) {
+      fetchVaultShuffleStatus(walletAddress)
+        .then((vault) => {
+          if (cancelled) return;
+          if (vault.shuffledToday || !vault.canEnter) {
+            markShuffleDoneToday(walletAddress, campaignId);
+            onCompleteRef.current({
+              day: status?.currentDay || 1,
+              milestone: false,
+              infiniteSparkGranted: false,
+            });
+          }
+        })
+        .catch(() => {
+          // ignore — button path still checks before MiniPay
+        });
+    }
 
     setIntroFaceUp(true);
     setIntroFlipping(false);
@@ -429,7 +436,15 @@ export default function DailyShuffleModal({
   if (!mounted || !open) return null;
 
   return createPortal(
-    <div className="player-modal-backdrop daily-shuffle-backdrop" role="presentation">
+    <div
+      className="player-modal-backdrop daily-shuffle-backdrop"
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && onClose && phase === "intro") {
+          onClose();
+        }
+      }}
+    >
       <div
         className={`daily-shuffle-modal${
           phase === "reveal" || phase === "claiming" ? " is-reveal" : ""
@@ -582,17 +597,31 @@ export default function DailyShuffleModal({
 
         <div className="daily-shuffle-actions">
           {phase === "intro" || phase === "busy" ? (
-            <button
-              type="button"
-              className="daily-shuffle-cta"
-              disabled={phase === "busy"}
-              onClick={() => {
-                playTouchSfx();
-                void handleShuffle();
-              }}
-            >
-              {phase === "busy" ? "Confirm in MiniPay…" : "Shuffle now · No cost"}
-            </button>
+            <>
+              <button
+                type="button"
+                className="daily-shuffle-cta"
+                disabled={phase === "busy"}
+                onClick={() => {
+                  playTouchSfx();
+                  void handleShuffle();
+                }}
+              >
+                {phase === "busy"
+                  ? "Confirm in MiniPay…"
+                  : "Shuffle now · 0.05 USDT"}
+              </button>
+              {onClose && phase === "intro" ? (
+                <button
+                  type="button"
+                  className="app-drawer__footer-link app-drawer__footer-link--button"
+                  onClick={onClose}
+                  style={{ marginTop: 8 }}
+                >
+                  Close
+                </button>
+              ) : null}
+            </>
           ) : null}
 
           {phase === "pick" ? (

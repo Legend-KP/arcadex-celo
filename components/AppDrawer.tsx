@@ -23,10 +23,11 @@ export type AppView =
   | "leaderboard"
   | "achievements";
 
-const NAV: { id: AppView | "sparks"; label: string }[] = [
+const NAV: { id: AppView | "sparks" | "shuffle"; label: string }[] = [
   { id: "home", label: "Home" },
   { id: "games", label: "Games" },
   { id: "contests", label: "Contests" },
+  { id: "shuffle", label: "Shuffle" },
   { id: "leaderboard", label: "XP Leaderboard" },
   { id: "sparks", label: "Sparks" },
   { id: "achievements", label: "Achievements" },
@@ -38,6 +39,7 @@ interface AppDrawerProps {
   view: AppView;
   onNavigate: (view: AppView) => void;
   onOpenSparks: () => void;
+  onOpenShuffle: () => void;
   onOpenTutorial: () => void;
   onEditName: () => void;
   playerName: string;
@@ -56,6 +58,7 @@ export default function AppDrawer({
   view,
   onNavigate,
   onOpenSparks,
+  onOpenShuffle,
   onOpenTutorial,
   onEditName,
   playerName,
@@ -209,7 +212,8 @@ export default function AppDrawer({
 
         <nav className="app-drawer__nav" aria-label="Primary">
           {NAV.map((item) => {
-            const active = item.id !== "sparks" && item.id === view;
+            const active =
+              item.id !== "sparks" && item.id !== "shuffle" && item.id === view;
             return (
               <button
                 key={item.id}
@@ -218,6 +222,11 @@ export default function AppDrawer({
                 onClick={() => {
                   if (item.id === "sparks") {
                     onOpenSparks();
+                    onClose();
+                    return;
+                  }
+                  if (item.id === "shuffle") {
+                    onOpenShuffle();
                     onClose();
                     return;
                   }

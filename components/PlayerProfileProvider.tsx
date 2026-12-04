@@ -93,6 +93,8 @@ interface PlayerProfileContextValue {
   openOnboarding: () => void;
   /** Re-open name modal so the player can change their display name. */
   openEditName: () => void;
+  /** Open the Daily Shuffle modal manually from the left drawer. */
+  openShuffle: () => void;
 }
 
 const PlayerProfileContext = createContext<PlayerProfileContextValue | null>(
@@ -134,6 +136,7 @@ export default function PlayerProfileProvider({
   const [isReady, setIsReady] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showCheckIn, setShowCheckIn] = useState(false);
+  const [manualShuffleOpen, setManualShuffleOpen] = useState(false);
   /** After the broken-streak animation, skip it for this session break. */
   const [streakBrokenDismissed, setStreakBrokenDismissed] = useState(false);
   /** null = resolving localStorage (blocks streak/name so they don't flash first) */
@@ -159,6 +162,10 @@ export default function PlayerProfileProvider({
   const openEditName = useCallback(() => {
     setError("");
     setShowModal(true);
+  }, []);
+
+  const openShuffle = useCallback(() => {
+    setManualShuffleOpen(true);
   }, []);
 
   const handleOnboardingComplete = useCallback(() => {
@@ -569,11 +576,12 @@ export default function PlayerProfileProvider({
   const dailyCheckInVisible =
     checkInVisible && dailyPlayMode !== "shuffle" && !streakBrokenVisible;
   const shuffleVisible =
-    checkInVisible &&
-    dailyPlayMode === "shuffle" &&
-    Boolean(walletAddress) &&
-    !hasShuffleDoneToday(walletAddress, dailyCampaignId) &&
-    streakStatus?.canCheckIn === true;
+    manualShuffleOpen ||
+    (checkInVisible &&
+      dailyPlayMode === "shuffle" &&
+      Boolean(walletAddress) &&
+      !hasShuffleDoneToday(walletAddress, dailyCampaignId) &&
+      streakStatus?.canCheckIn === true);
   const nameModalVisible =
     onboardingResolved &&
     !onboardingVisible &&
@@ -601,6 +609,7 @@ export default function PlayerProfileProvider({
       refreshStreakStatus,
       openOnboarding,
       openEditName,
+      openShuffle,
     }),
     [
       playerId,
@@ -613,6 +622,7 @@ export default function PlayerProfileProvider({
       refreshStreakStatus,
       openOnboarding,
       openEditName,
+      openShuffle,
     ]
   );
 
@@ -640,7 +650,12 @@ export default function PlayerProfileProvider({
         walletAddress={walletAddress}
         campaignId={dailyCampaignId}
         status={streakStatus}
-        onComplete={handleCheckInComplete}
+        manual={manualShuffleOpen}
+        onClose={manualShuffleOpen ? () => setManualShuffleOpen(false) : undefined}
+        onComplete={(result) => {
+          setManualShuffleOpen(false);
+          handleCheckInComplete(result);
+        }}
       />
       <PlayerNameModal
         open={nameModalVisible}
