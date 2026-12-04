@@ -249,6 +249,9 @@ const LOCAL_PREVIEW_VIDEO_FOLDERS = new Set([
   "bee-brave",
   "quake-cannon",
   "water",
+  "protect-plane",
+  "pinball",
+  "hoop-rush",
 ]);
 
 /** Name/id aliases that map onto a preview-video folder slug. */
@@ -304,6 +307,17 @@ const PREVIEW_VIDEO_FOLDER_ALIASES: Record<string, string> = {
   watersort: "water",
   "water-pour": "water",
   waterpour: "water",
+  "protect-the-plane": "protect-plane",
+  protecttheplane: "protect-plane",
+  protectplane: "protect-plane",
+  "protect-plan": "protect-plane",
+  protectplan: "protect-plane",
+  plane: "protect-plane",
+  "pocket-pinball": "pinball",
+  pocketpinball: "pinball",
+  "poket-pinball": "pinball",
+  poketpinball: "pinball",
+  hooprush: "hoop-rush",
 };
 
 export type GameVideoSources = {
@@ -466,6 +480,31 @@ function resolvePreviewVideoFolder(game: Game): string | null {
       LOCAL_PREVIEW_VIDEO_FOLDERS.has("water")
     ) {
       return "water";
+    }
+    if (
+      (raw.includes("protect-plane") ||
+        raw.includes("protectplane") ||
+        raw.includes("protect-the-plane") ||
+        raw.includes("protecttheplane") ||
+        raw.includes("protect-plan") ||
+        raw.includes("protectplan") ||
+        (raw.includes("protect") && raw.includes("plane")) ||
+        raw === "plane") &&
+      LOCAL_PREVIEW_VIDEO_FOLDERS.has("protect-plane")
+    ) {
+      return "protect-plane";
+    }
+    if (
+      (raw.includes("pinball") || raw.includes("pocket") || raw.includes("poket")) &&
+      LOCAL_PREVIEW_VIDEO_FOLDERS.has("pinball")
+    ) {
+      return "pinball";
+    }
+    if (
+      (raw.includes("hoop-rush") || raw.includes("hooprush") || (raw.includes("hoop") && raw.includes("rush"))) &&
+      LOCAL_PREVIEW_VIDEO_FOLDERS.has("hoop-rush")
+    ) {
+      return "hoop-rush";
     }
   }
 
