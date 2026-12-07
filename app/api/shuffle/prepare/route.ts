@@ -119,17 +119,32 @@ export async function POST(request: Request) {
       );
     }
 
+    let serverSigner: Address;
+    try {
+      serverSigner = getSpinSignerAddress();
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            "Shuffle signing key is not configured. Set SHUFFLE_VAULT_RESULT_PRIVATE_KEY to the vault resultSigner key.",
+          code: "SIGNER_MISSING",
+          resultSigner,
+        },
+        { status: 503 }
+      );
+    }
+
     if (
       resultSigner === "0x0000000000000000000000000000000000000000" ||
-      resultSigner.toLowerCase() !== getSpinSignerAddress().toLowerCase()
+      resultSigner.toLowerCase() !== serverSigner.toLowerCase()
     ) {
       return NextResponse.json(
         {
           error:
-            "Vault resultSigner is not set to the server signing key. Call setResultSigner first.",
+            "Server signing key does not match vault resultSigner. Set SHUFFLE_VAULT_RESULT_PRIVATE_KEY to the key for the on-chain resultSigner (or call setResultSigner).",
           code: "SIGNER_MISMATCH",
           resultSigner,
-          serverSigner: getSpinSignerAddress(),
+          serverSigner,
         },
         { status: 503 }
       );

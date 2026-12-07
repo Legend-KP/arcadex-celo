@@ -20,14 +20,15 @@ const SPIN_TYPES = {
 } as const;
 
 function getSpinSignerPrivateKey(): Hex {
+  // Prefer vault-dedicated key; do not fall back to PRIVATE_KEY (deployer),
+  // which commonly causes SIGNER_MISMATCH against vault.resultSigner.
   const raw =
     process.env.SHUFFLE_VAULT_RESULT_PRIVATE_KEY?.trim() ||
     process.env.SPIN_RESULT_PRIVATE_KEY?.trim() ||
-    process.env.PRIVATE_KEY?.trim() ||
     "";
   if (!raw) {
     throw new Error(
-      "SHUFFLE_VAULT_RESULT_PRIVATE_KEY (or SPIN_RESULT_PRIVATE_KEY) is not configured."
+      "SHUFFLE_VAULT_RESULT_PRIVATE_KEY is not configured (must match vault resultSigner)."
     );
   }
   const normalized = raw.startsWith("0x") ? raw : `0x${raw}`;

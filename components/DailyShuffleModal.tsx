@@ -67,6 +67,7 @@ const TICKET_TONES = [
 const INTRO_USDT_PREVIEW = [
   { tone: "lavender" as const, label: "0.40 USDT" },
   { tone: "mint" as const, label: "0.20 USDT" },
+  { tone: "blush" as const, label: "0.1 USDT" },
 ];
 
 const SHOWCASE_MS = 3800;

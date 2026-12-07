@@ -45,8 +45,8 @@ export interface ShuffleOutcomeDef {
 }
 
 /**
- * Paid ShuffleVault odds from docs/shuffle-spec.md §4.
- * Weights sum to 200 → exact 5% / 10% / 20% / 20% / 22.5% / 22.5%.
+ * Paid ShuffleVault odds (weights sum to 200).
+ * USDT 0.40 / 0.20 / 0.1 → 5% / 10% / 15%; Spark 40%; BLNT 30%.
  */
 export const SHUFFLE_WEIGHT_TOTAL = 200;
 
@@ -76,6 +76,16 @@ export const SHUFFLE_OUTCOMES: ShuffleOutcomeDef[] = [
     rarity: "rare",
   },
   {
+    id: "usdt_010",
+    type: "usdt",
+    amount: 0.1,
+    weight: 30, // 30/200 = 15%
+    label: "0.1 USDT",
+    sub: "Cash prize",
+    glyph: "Ⓤ",
+    rarity: "uncommon",
+  },
+  {
     id: "spark1",
     type: "spark",
     amount: null,
@@ -99,7 +109,7 @@ export const SHUFFLE_OUTCOMES: ShuffleOutcomeDef[] = [
     id: "blnt1",
     type: "none",
     amount: null,
-    weight: 45, // 45/200 = 22.5%
+    weight: 30, // 30/200 = 15%
     label: "Better luck next time",
     sub: "Try again tomorrow",
     glyph: "✦",
@@ -109,7 +119,7 @@ export const SHUFFLE_OUTCOMES: ShuffleOutcomeDef[] = [
     id: "blnt2",
     type: "none",
     amount: null,
-    weight: 45, // 45/200 = 22.5% (combined BLNT = 45%)
+    weight: 30, // 30/200 = 15% (combined BLNT = 30%)
     label: "Better luck next time",
     sub: "So close!",
     glyph: "✦",
