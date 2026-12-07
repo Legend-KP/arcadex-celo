@@ -71,16 +71,33 @@ export async function prepareDailyShuffle(
   walletAddress: string,
   campaignId: number = DEFAULT_SHUFFLE_CAMPAIGN_ID
 ): Promise<ShufflePrepareResult> {
-  const res = await fetch("/api/shuffle/prepare", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ walletAddress, campaignId }),
-    cache: "no-store",
-  });
-  const data = (await res.json().catch(() => ({}))) as ShufflePrepareResult & {
-    error?: string;
-    code?: string;
-  };
+  async function postPrepare(id: number) {
+    const res = await fetch("/api/shuffle/prepare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ walletAddress, campaignId: id }),
+      cache: "no-store",
+    });
+    const data = (await res.json().catch(() => ({}))) as ShufflePrepareResult & {
+      error?: string;
+      code?: string;
+      campaignId?: number;
+    };
+    return { res, data };
+  }
+
+  let { res, data } = await postPrepare(campaignId);
+
+  // If the client still has a stale campaign id, retry once with the vault's active id.
+  if (
+    !res.ok &&
+    data.code === "WRONG_CAMPAIGN" &&
+    typeof data.campaignId === "number" &&
+    data.campaignId !== campaignId
+  ) {
+    ({ res, data } = await postPrepare(data.campaignId));
+  }
+
   if (!res.ok || !data.signature) {
     throw new Error(data.error ?? "Could not prepare today's shuffle.");
   }

@@ -228,13 +228,13 @@ export default function DailyShuffleModal({
   const [introFlipping, setIntroFlipping] = useState(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
+  // Always use the ShuffleVault campaign (prop / env default). Do not fall back to
+  // ArcadeXRewards streak status.campaignId — that can be a different id and triggers
+  // prepare's WRONG_CAMPAIGN ("Active vault campaign is 1").
   const campaignId =
-    (typeof campaignIdProp === "number" && Number.isFinite(campaignIdProp)
+    typeof campaignIdProp === "number" && Number.isFinite(campaignIdProp)
       ? campaignIdProp
-      : null) ??
-    (status?.campaignId && Number.isFinite(status.campaignId)
-      ? Number(status.campaignId)
-      : DEFAULT_SHUFFLE_CAMPAIGN_ID);
+      : DEFAULT_SHUFFLE_CAMPAIGN_ID;
 
   useEffect(() => setMounted(true), []);
 
