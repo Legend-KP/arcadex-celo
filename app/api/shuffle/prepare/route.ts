@@ -150,10 +150,14 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!canEnter || shuffledToday) {
+    // On-chain canEnter already enforces maxEntriesPerUtcDay + pending-win rules.
+    // Do not also require !hasShuffledToday (that is true after the first entry).
+    if (!canEnter) {
       return NextResponse.json(
         {
-          error: "Already shuffled today. Come back after the daily interval.",
+          error: shuffledToday
+            ? "Daily shuffle limit reached for this wallet. Come back after 00:00 UTC."
+            : "Cannot enter shuffle right now (claim pending win or entries closed).",
           code: "TOO_SOON",
         },
         { status: 409 }

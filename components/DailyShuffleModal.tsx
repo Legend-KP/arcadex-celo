@@ -253,24 +253,14 @@ export default function DailyShuffleModal({
       return;
     }
 
-    // Safety net: if already done, close immediately — never auto-show Shuffle UI.
-    // When opened manually from the left panel, keep the modal open.
-    if (!manual && hasShuffleDoneToday(walletAddress, campaignId)) {
-      markShuffleDoneToday(walletAddress, campaignId);
-      onCompleteRef.current({
-        day: status?.currentDay || 1,
-        milestone: false,
-        infiniteSparkGranted: false,
-      });
-      return;
-    }
-
+    // Auto path: close only when on-chain canEnter is false (limit / pending win).
+    // Manual opens from the drawer stay open.
     let cancelled = false;
     if (!manual) {
       fetchVaultShuffleStatus(walletAddress)
         .then((vault) => {
           if (cancelled) return;
-          if (vault.shuffledToday || !vault.canEnter) {
+          if (!vault.canEnter) {
             markShuffleDoneToday(walletAddress, campaignId);
             onCompleteRef.current({
               day: status?.currentDay || 1,
@@ -280,7 +270,14 @@ export default function DailyShuffleModal({
           }
         })
         .catch(() => {
-          // ignore — button path still checks before MiniPay
+          if (cancelled) return;
+          if (hasShuffleDoneToday(walletAddress, campaignId)) {
+            onCompleteRef.current({
+              day: status?.currentDay || 1,
+              milestone: false,
+              infiniteSparkGranted: false,
+            });
+          }
         });
     }
 
@@ -327,17 +324,18 @@ export default function DailyShuffleModal({
   }
 
   async function recoverIfAlreadyDone() {
-    if (hasShuffleDoneToday(walletAddress, campaignId)) {
-      await enterAfterAlreadyDone(status);
-      return true;
-    }
     try {
       const vault = await fetchVaultShuffleStatus(walletAddress);
-      if (vault.shuffledToday || !vault.canEnter) {
+      if (!vault.canEnter) {
+        markShuffleDoneToday(walletAddress, campaignId);
         await enterAfterAlreadyDone(status);
         return true;
       }
     } catch {
+      if (hasShuffleDoneToday(walletAddress, campaignId)) {
+        await enterAfterAlreadyDone(status);
+        return true;
+      }
       // prepare/enter will still enforce on-chain gates
     }
     return false;
@@ -357,7 +355,6 @@ export default function DailyShuffleModal({
         campaignId
       );
 
-      markShuffleDoneToday(walletAddress, campaignId);
       playSuccessSfx();
 
       setTheater(prepare.theater);
@@ -405,9 +402,16 @@ export default function DailyShuffleModal({
       setError("");
       try {
         await claimDailyShuffleReward(campaignId);
-        markShuffleDoneToday(walletAddress, campaignId);
         setNeedsClaim(false);
         setPhase("done");
+        try {
+          const vault = await fetchVaultShuffleStatus(walletAddress);
+          if (!vault.canEnter) {
+            markShuffleDoneToday(walletAddress, campaignId);
+          }
+        } catch {
+          // ignore
+        }
         onComplete({
           day: 1,
           milestone: outcome?.type === "spark",
@@ -420,7 +424,14 @@ export default function DailyShuffleModal({
       return;
     }
 
-    markShuffleDoneToday(walletAddress, campaignId);
+    try {
+      const vault = await fetchVaultShuffleStatus(walletAddress);
+      if (!vault.canEnter) {
+        markShuffleDoneToday(walletAddress, campaignId);
+      }
+    } catch {
+      // ignore
+    }
     onComplete({
       day: 1,
       milestone: outcome?.type === "spark",
@@ -466,7 +477,7 @@ export default function DailyShuffleModal({
           Daily Jackpot
         </h2>
         <p className="daily-shuffle-sub">
-          One shuffle per day for 0.05 USDT (resets 00:00 UTC).
+          Shuffle for 0.05 USDT (daily wallet limit resets 00:00 UTC).
         </p>
 
         {phase === "intro" || phase === "busy" ? (

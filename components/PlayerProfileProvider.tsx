@@ -69,13 +69,17 @@ import {
 import { PlayerProfile } from "@/types";
 
 async function canOpenDailyShuffle(wallet: string, campaignId: number) {
-  if (hasShuffleDoneToday(wallet, campaignId)) return false;
   if (!isShuffleVaultConfigured()) return false;
   try {
     const vault = await fetchVaultShuffleStatus(wallet);
-    return vault.canEnter && !vault.shuffledToday;
+    if (!vault.canEnter) {
+      markShuffleDoneToday(wallet, campaignId);
+      return false;
+    }
+    return true;
   } catch {
-    return false;
+    // Fall back to local cache only when RPC fails.
+    return !hasShuffleDoneToday(wallet, campaignId);
   }
 }
 
@@ -580,7 +584,6 @@ export default function PlayerProfileProvider({
     (checkInVisible &&
       dailyPlayMode === "shuffle" &&
       Boolean(walletAddress) &&
-      !hasShuffleDoneToday(walletAddress, dailyCampaignId) &&
       streakStatus?.canCheckIn === true);
   const nameModalVisible =
     onboardingResolved &&

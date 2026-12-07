@@ -12,7 +12,6 @@ import {
 import { DEFAULT_SHUFFLE_CAMPAIGN_ID } from "@/lib/daily-play-mode";
 import { clearCachedStreakStatus } from "@/lib/streak-client-cache";
 import {
-  hasShuffleDoneToday,
   markShuffleDoneToday,
 } from "@/lib/shuffle-done-today";
 import {
@@ -150,25 +149,23 @@ export async function performDailyShuffle(
   sync: ShuffleSyncResult;
   txHash: string;
 }> {
-  if (hasShuffleDoneToday(walletAddress, campaignId)) {
-    throw new Error("Already shuffled today. Come back after the daily interval.");
-  }
-
   try {
     const status = await fetchVaultShuffleStatus(walletAddress);
-    if (!status.canEnter || status.shuffledToday) {
+    if (!status.canEnter) {
       markShuffleDoneToday(walletAddress, campaignId);
       try {
         await refreshSessionFromCheckIn(walletAddress, campaignId);
       } catch {
         // ignore — session refresh is best-effort for vault mode
       }
-      throw new Error("Already shuffled today. Come back after the daily interval.");
+      throw new Error(
+        "Daily shuffle limit reached (or claim a pending win first)."
+      );
     }
   } catch (err) {
     if (
       err instanceof Error &&
-      err.message.includes("Already shuffled today")
+      err.message.includes("Daily shuffle limit reached")
     ) {
       throw err;
     }
@@ -195,7 +192,14 @@ export async function performDailyShuffle(
       campaignId: prepare.campaignId,
       nonce: prepare.nonce,
     });
-    markShuffleDoneToday(walletAddress, campaignId);
+    try {
+      const status = await fetchVaultShuffleStatus(walletAddress);
+      if (!status.canEnter) {
+        markShuffleDoneToday(walletAddress, campaignId);
+      }
+    } catch {
+      // leave local cache unset so more entries remain possible
+    }
     return { prepare, sync, txHash };
   } catch (err) {
     if (isAlreadyCheckedInError(err)) {
@@ -210,7 +214,7 @@ export async function performDailyShuffle(
 
     try {
       const status = await fetchVaultShuffleStatus(walletAddress);
-      if (status.shuffledToday || !status.canEnter) {
+      if (!status.canEnter) {
         markShuffleDoneToday(walletAddress, campaignId);
         await refreshSessionFromCheckIn(walletAddress, campaignId);
       }
