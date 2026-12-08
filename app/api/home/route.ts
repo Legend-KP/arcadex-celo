@@ -17,7 +17,8 @@ import { requireWalletAuth } from "@/lib/wallet-session";
 
 export const dynamic = "force-dynamic";
 
-const HOME_IP_LIMIT = 120;
+/** Catalog lists are expensive (1 Firestore read per game). Keep this tight. */
+const HOME_IP_LIMIT = 40;
 const HOME_WINDOW_MS = 60_000;
 
 export async function GET(request: Request) {

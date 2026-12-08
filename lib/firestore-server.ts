@@ -234,6 +234,13 @@ export async function fetchGamesFromServer(): Promise<Game[]> {
   if (isFirestoreCircuitOpen()) {
     const stale = getStaleGameListFallback();
     if (stale) return stale;
+    // Cold isolate with no memory fallback — still prefer shared KV over
+    // hammering Firestore while the circuit is open (esp. on 429 quota).
+    const shared = await readSharedCatalogList();
+    if (shared) {
+      setCachedGameList(shared, false);
+      return shared;
+    }
   }
 
   if (gamesListInFlight && gamesListInFlightEpoch === getCatalogEpoch()) {

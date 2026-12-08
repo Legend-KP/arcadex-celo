@@ -15,9 +15,10 @@ import SparkBatteryBar from "@/components/SparkBatteryBar";
 import { usePlayerProfile } from "@/components/PlayerProfileProvider";
 import {
   readCachedGamesList,
+  shouldBackgroundRefreshGamesList,
   writeCachedGamesList,
 } from "@/lib/games-list-client-cache";
-import { fetchHomeShell } from "@/lib/home-client";
+import { fetchHomeShell, isHomeQuotaBackingOff } from "@/lib/home-client";
 import { getCachedWallet } from "@/lib/player-id";
 import { getRecentPlayedMap } from "@/lib/recent-played";
 
@@ -248,9 +249,20 @@ export default function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    const hadCache = Boolean(readCachedGamesList());
+    const cached = readCachedGamesList();
+    const hadCache = Boolean(cached);
+
+    if (cached) {
+      setGames(cached.games);
+      setPlayCounts(cached.playCounts ?? {});
+      setTestGameId(cached.testGameId ?? null);
+      setLoading(false);
+    }
 
     async function loadGames(background = false) {
+      if (background && isHomeQuotaBackingOff()) return;
+      if (background && !shouldBackgroundRefreshGamesList()) return;
+
       if (!background) {
         setLoading(true);
         setError("");
@@ -266,6 +278,7 @@ export default function HomePage() {
         setGames(nextGames);
         setPlayCounts(nextPlayCounts);
         setTestGameId(nextTestGameId);
+        setError("");
         writeCachedGamesList({
           games: nextGames,
           playCounts: nextPlayCounts,
@@ -293,9 +306,9 @@ export default function HomePage() {
     }
 
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void loadGames(true);
-      }
+      if (document.visibilityState !== "visible") return;
+      // MiniPay / mobile WebViews thrash visibility; only refresh after TTL.
+      void loadGames(true);
     };
 
     document.addEventListener("visibilitychange", onVisible);

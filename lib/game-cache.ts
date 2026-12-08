@@ -2,8 +2,8 @@ import { Game } from "@/types";
 import { invalidateGameFlagsCache } from "@/lib/rtdb-cache";
 import { getWorkerKv } from "@/lib/worker-kv";
 
-/** Full games list — refreshed on admin mutations. */
-export const GAME_LIST_TTL_MS = 60_000;
+/** Full games list — refreshed on admin mutations (generation bump). */
+export const GAME_LIST_TTL_MS = 10 * 60_000;
 
 /** Single game doc — admin edits are rare. */
 export const GAME_DOC_TTL_MS = 300_000;
@@ -246,6 +246,8 @@ export function recordFirestoreSuccess(): void {
 
 const CIRCUIT_FAILURE_THRESHOLD = 3;
 const CIRCUIT_OPEN_MS = 30_000;
+/** Stay open longer on quota exhaustion so clients stop hammering Firestore. */
+const CIRCUIT_OPEN_QUOTA_MS = 300_000;
 
 export function recordFirestoreFailure(status?: number): void {
   const isQuotaOrServer =
@@ -257,7 +259,8 @@ export function recordFirestoreFailure(status?: number): void {
 
   firestoreConsecutiveFailures += 1;
   if (firestoreConsecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD) {
-    firestoreCircuitOpenUntil = Date.now() + CIRCUIT_OPEN_MS;
+    firestoreCircuitOpenUntil =
+      Date.now() + (status === 429 ? CIRCUIT_OPEN_QUOTA_MS : CIRCUIT_OPEN_MS);
     stats.circuitBreakerTrips += 1;
     firestoreConsecutiveFailures = 0;
   }
