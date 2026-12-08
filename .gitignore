@@ -63,3 +63,5 @@ unity-coinsort-fix/GameProgressionManager.cs
 unity-linelink-fix/ArcadeXBridge.cs
 unity-linelink-fix/ArcadeXBridge.jslib
 deployments/arcadex-rewards-game-open-campaigns-option-c.json
+# Local tool installs (portable node, etc.) — never commit
+.tools/

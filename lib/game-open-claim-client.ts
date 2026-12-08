@@ -2,6 +2,7 @@
 
 import type { Address, Hex } from "viem";
 import { getAddress } from "viem";
+import { claimDirectOnChain } from "@/lib/arcadex-rewards-direct-claim";
 import {
   claimShuffleRewardOnChain,
   spinOnChain,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/arcadex-rewards";
 import { getCeloPublicClient } from "@/lib/celo-public-client";
 import { GAME_OPEN_CLAIM_USDT } from "@/lib/game-open-claim";
+import { isWaterPourGame } from "@/lib/game-open-direct-claim";
 import { walletAuthHeaders } from "@/lib/wallet-session-client";
 
 export interface GameOpenClaimStatus {
@@ -31,14 +33,21 @@ export interface GameOpenClaimStatus {
 export interface GameOpenClaimSignResult {
   ok: boolean;
   gameId: string;
-  campaignId: number;
-  nonce: number;
+  campaignId?: number;
+  nonce?: number;
   deadline: number;
   signature: Hex;
-  rewardMode: number;
-  rewardTarget: Address;
-  rewardAmount: string;
+  rewardMode?: number;
+  rewardTarget?: Address;
+  rewardAmount?: string;
   rewardUsdt: number;
+  /** Water Pour claimDirect path */
+  mode?: "directClaim" | "spin";
+  claimId?: Hex;
+  token?: Address;
+  amount?: string;
+  contractAddress?: Address;
+  utcDay?: string;
 }
 
 export async function fetchGameOpenClaimStatus(
@@ -232,7 +241,7 @@ async function syncGameOpenClaim(opts: {
 
 /**
  * Claim flow: server EIP-712 sign → on-chain spin → sync ledger → claim USDT.
- * Both spin and claim appear on ArcadeXRewards (Celoscan).
+ * Water Pour: server DirectClaim sign → single claimDirect tx (0.03 USDT).
  */
 export async function claimGameOpenReward(
   walletAddress: string,
@@ -245,14 +254,54 @@ export async function claimGameOpenReward(
   claimTxHash?: string;
 }> {
   let prepare = await signGameOpenClaim(walletAddress, gameId, false, gameName);
+
+  if (
+    prepare.mode === "directClaim" ||
+    isWaterPourGame(gameId, gameName)
+  ) {
+    if (!prepare.claimId || !prepare.token || !prepare.amount) {
+      throw new Error("Direct claim voucher incomplete.");
+    }
+    const { txHash } = await claimDirectOnChain({
+      token: prepare.token,
+      amount: BigInt(prepare.amount),
+      claimId: prepare.claimId,
+      deadline: BigInt(prepare.deadline),
+      signature: prepare.signature,
+      contractAddress: prepare.contractAddress,
+    });
+    return {
+      claimed: true,
+      amountUsdt: prepare.rewardUsdt,
+      txHash,
+      claimTxHash: txHash,
+    };
+  }
+
+  if (
+    prepare.campaignId == null ||
+    prepare.nonce == null ||
+    prepare.rewardMode == null ||
+    !prepare.rewardTarget ||
+    !prepare.rewardAmount
+  ) {
+    throw new Error("Spin claim voucher incomplete.");
+  }
+
+  let campaignId = prepare.campaignId;
+  let nonce = prepare.nonce;
+  let rewardMode = prepare.rewardMode;
+  let rewardTarget = prepare.rewardTarget;
+  let rewardAmount = prepare.rewardAmount;
+
   let txHash: string;
   try {
     ({ txHash } = await spinOnChain({
-      campaignId: prepare.campaignId,
-      rewardMode: prepare.rewardMode,
-      rewardTarget: prepare.rewardTarget,
-      rewardAmount: BigInt(prepare.rewardAmount),
-      nonce: BigInt(prepare.nonce),
+      campaignId,
+      rewardMode,
+      rewardTarget,
+      rewardAmount: BigInt(rewardAmount),
+      nonce: BigInt(nonce),
       deadline: BigInt(prepare.deadline),
       signature: prepare.signature,
     }));
@@ -260,7 +309,7 @@ export async function claimGameOpenReward(
     const message = err instanceof Error ? err.message : String(err);
     const lower = message.toLowerCase();
     if (lower.includes("claimpending")) {
-      const claimed = await claimShuffleRewardOnChain(prepare.campaignId);
+      const claimed = await claimShuffleRewardOnChain(campaignId);
       return {
         claimed: true,
         amountUsdt: prepare.rewardUsdt ?? GAME_OPEN_CLAIM_USDT,
@@ -275,12 +324,26 @@ export async function claimGameOpenReward(
       throw err;
     }
     prepare = await signGameOpenClaim(walletAddress, gameId, true, gameName);
+    if (
+      prepare.campaignId == null ||
+      prepare.nonce == null ||
+      prepare.rewardMode == null ||
+      !prepare.rewardTarget ||
+      !prepare.rewardAmount
+    ) {
+      throw new Error("Spin claim voucher incomplete.");
+    }
+    campaignId = prepare.campaignId;
+    nonce = prepare.nonce;
+    rewardMode = prepare.rewardMode;
+    rewardTarget = prepare.rewardTarget;
+    rewardAmount = prepare.rewardAmount;
     ({ txHash } = await spinOnChain({
-      campaignId: prepare.campaignId,
-      rewardMode: prepare.rewardMode,
-      rewardTarget: prepare.rewardTarget,
-      rewardAmount: BigInt(prepare.rewardAmount),
-      nonce: BigInt(prepare.nonce),
+      campaignId,
+      rewardMode,
+      rewardTarget,
+      rewardAmount: BigInt(rewardAmount),
+      nonce: BigInt(nonce),
       deadline: BigInt(prepare.deadline),
       signature: prepare.signature,
     }));
@@ -290,13 +353,13 @@ export async function claimGameOpenReward(
     walletAddress,
     gameId,
     txHash,
-    campaignId: prepare.campaignId,
-    nonce: prepare.nonce,
+    campaignId,
+    nonce,
   });
 
   let claimTxHash: string | undefined;
   if (sync.needsClaim) {
-    const claimed = await claimShuffleRewardOnChain(prepare.campaignId);
+    const claimed = await claimShuffleRewardOnChain(campaignId);
     claimTxHash = claimed.txHash;
   }
 

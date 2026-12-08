@@ -1,6 +1,7 @@
 /**
  * Per-game open claim — $0.01 USDT once per UTC day per (wallet, game).
  * Option C: one SHUFFLE campaign per game → on-chain spin + claim (Celoscan).
+ * Water Pour uses ArcadeXRewards.claimDirect at 0.03 USDT (see game-open-direct-claim.ts).
  */
 
 import { utcDayKey } from "@/lib/activity-week";
