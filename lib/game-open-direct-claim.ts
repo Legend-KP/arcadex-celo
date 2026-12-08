@@ -25,10 +25,10 @@ export const ARCADEX_REWARDS_DIRECT_CLAIM_CONTRACT = (
 export const DIRECT_CLAIM_USDT =
   "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e" as Address;
 
-/** Water Pour on-chain payout: 0.03 USDT = 30_000 (6 decimals). */
-export const WATER_POUR_DIRECT_CLAIM_USDT = 0.03;
-export const WATER_POUR_DIRECT_CLAIM_AMOUNT = BigInt(30_000);
-export const WATER_POUR_DIRECT_CLAIM_AMOUNT_MICRO = 30_000;
+/** Water Pour on-chain payout: 0.003 USDT = 3_000 (6 decimals). */
+export const WATER_POUR_DIRECT_CLAIM_USDT = 0.003;
+export const WATER_POUR_DIRECT_CLAIM_AMOUNT = BigInt(3_000);
+export const WATER_POUR_DIRECT_CLAIM_AMOUNT_MICRO = 3_000;
 
 const DIRECT_CLAIM_USED_ABI = [
   {

@@ -1121,7 +1121,7 @@ export async function markGameOpenClaimed(opts: {
   campaignId: number;
   spinTx: string;
   claimTx?: string | null;
-  /** Defaults to standard game-open micro amount; Water Pour passes 30_000. */
+  /** Defaults to standard game-open micro amount; Water Pour passes 3_000. */
   amountMicro?: number;
 }): Promise<void> {
   const wallet = normalizeWalletAddress(opts.walletAddress);

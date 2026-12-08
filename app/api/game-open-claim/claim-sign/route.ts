@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Water Pour: claimDirect voucher (0.03 USDT) — no spin / campaign.
+    // Water Pour: claimDirect voucher (0.003 USDT) — no spin / campaign.
     if (isWaterPourGame(gameId, gameName)) {
       if (!(await isGameOpenPoolOpen())) {
         throw new GameOpenClaimError(

@@ -265,7 +265,7 @@ async function syncWaterPourDirectClaim(opts: {
 
 /**
  * Claim flow: server EIP-712 sign → on-chain spin → sync ledger → claim USDT.
- * Water Pour: server DirectClaim sign → single claimDirect tx (0.03 USDT).
+ * Water Pour: server DirectClaim sign → single claimDirect tx (0.003 USDT).
  */
 export async function claimGameOpenReward(
   walletAddress: string,

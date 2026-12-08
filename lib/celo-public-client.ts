@@ -266,6 +266,21 @@ function friendlyContractRevert(detail: string): string {
   if (lower === "exceedsmaxpayout" || lower === "insufficienttreasury") {
     return "The prize pool can't cover this result. Try again.";
   }
+  if (lower === "directclaimalreadyused") {
+    return "You already claimed today's Water Pour reward.";
+  }
+  if (
+    lower === "invaliddirectclaimsignature" ||
+    lower === "directclaimsignerrequired"
+  ) {
+    return "This claim could not be verified. Close and try again.";
+  }
+  if (lower === "directclaimexpired") {
+    return "This claim expired. Close and try again.";
+  }
+  if (lower === "dailypayoutcapexceeded") {
+    return "Today's direct-claim budget is used up. Try again tomorrow.";
+  }
   if (lower === "pausederror") {
     return "Shuffles are paused right now. Try again later.";
   }
