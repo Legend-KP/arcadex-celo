@@ -15,7 +15,6 @@ import {
 } from "@/lib/attribution";
 import {
   formatChainError,
-  getCeloFeeCurrencyGasPrice,
   getCeloPublicClient,
   getCeloTransactionCount,
   resetCeloPublicClient,
@@ -26,7 +25,6 @@ import {
   createMiniPayWalletClient,
   getInjectedProvider,
 } from "@/lib/minipay";
-import { CELO_USDT_FEE_CURRENCY } from "@/lib/spark-refill";
 
 /**
  * claimDirect does ECDSA recover + ERC-20 transfer. Fixed gas skips MiniPay
@@ -99,9 +97,11 @@ function friendlyDirectClaimError(error: unknown): string {
 }
 
 async function getClaimGasPrice(): Promise<bigint> {
+  // Plain CELO gas price from public RPC — same as spin/TxHub.
+  // CIP-64 feeCurrency on eth_sendTransaction still triggers MiniPay
+  // "RPC error occurred" for this new claimDirect contract.
   try {
-    // CIP-64 USDT fee-currency price from public RPC (never MiniPay).
-    return await getCeloFeeCurrencyGasPrice(CELO_USDT_FEE_CURRENCY);
+    return await getCeloPublicClient().getGasPrice();
   } catch {
     resetCeloPublicClient();
     return getCeloPublicClient().getGasPrice();
@@ -162,8 +162,6 @@ async function sendClaimViaMiniPayProvider(opts: {
         gas: toHex(CLAIM_DIRECT_GAS_LIMIT),
         gasPrice: toHex(opts.gasPrice),
         nonce: toHex(opts.nonce),
-        // CIP-64: pay gas in USDT when MiniPay supports it.
-        feeCurrency: CELO_USDT_FEE_CURRENCY,
       } as never,
     ],
   });
