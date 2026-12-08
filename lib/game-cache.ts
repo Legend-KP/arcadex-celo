@@ -423,6 +423,8 @@ export function recordFirestoreSuccess(): void {
 
 const CIRCUIT_FAILURE_THRESHOLD = 3;
 const CIRCUIT_OPEN_MS = 30_000;
+/** Stay open longer on quota exhaustion so clients stop hammering Firestore. */
+const CIRCUIT_OPEN_QUOTA_MS = 300_000;
 
 export function recordFirestoreFailure(status?: number): void {
   const isQuotaOrServer =
@@ -434,7 +436,8 @@ export function recordFirestoreFailure(status?: number): void {
 
   firestoreConsecutiveFailures += 1;
   if (firestoreConsecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD) {
-    firestoreCircuitOpenUntil = Date.now() + CIRCUIT_OPEN_MS;
+    firestoreCircuitOpenUntil =
+      Date.now() + (status === 429 ? CIRCUIT_OPEN_QUOTA_MS : CIRCUIT_OPEN_MS);
     stats.circuitBreakerTrips += 1;
     firestoreConsecutiveFailures = 0;
   }

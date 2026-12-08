@@ -36,7 +36,7 @@ import {
   shouldBackgroundRefreshGamesList,
   writeCachedGamesList,
 } from "@/lib/games-list-client-cache";
-import { fetchHomeShell } from "@/lib/home-client";
+import { fetchHomeShell, isHomeQuotaBackingOff } from "@/lib/home-client";
 import { matchGameOpenCampaignId } from "@/lib/game-open-campaign-ids";
 import { getCachedWallet } from "@/lib/player-id";
 import { getRecentPlayedMap } from "@/lib/recent-played";
@@ -312,6 +312,9 @@ export default function HomePage() {
     const hadCache = Boolean(readCachedGamesList());
 
     async function loadGames(background = false) {
+      if (background && isHomeQuotaBackingOff()) return;
+      if (background && !shouldBackgroundRefreshGamesList()) return;
+
       if (!background) {
         setLoading(true);
         setError("");
@@ -357,7 +360,7 @@ export default function HomePage() {
 
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
-      if (!shouldBackgroundRefreshGamesList()) return;
+      // MiniPay / mobile WebViews thrash visibility; only refresh after TTL.
       void loadGames(true);
     };
 
