@@ -1,14 +1,17 @@
 /**
  * Water Pour game-open payout via ArcadeXRewards.claimDirect (no spin).
  * Eligibility stays off-chain; contract only verifies the EIP-712 voucher and pays.
+ * No SHUFFLE campaign id — status/claim must not require GAME_OPEN_CAMPAIGN_MAP.
  */
 
 import {
   encodePacked,
+  getAddress,
   keccak256,
   type Address,
   type Hex,
 } from "viem";
+import { getCeloPublicClient } from "@/lib/celo-public-client";
 import { slugifyGameName } from "@/lib/game-assets";
 import { gameOpenClaimDayKey } from "@/lib/game-open-claim";
 
@@ -25,6 +28,20 @@ export const DIRECT_CLAIM_USDT =
 /** Water Pour on-chain payout: 0.03 USDT = 30_000 (6 decimals). */
 export const WATER_POUR_DIRECT_CLAIM_USDT = 0.03;
 export const WATER_POUR_DIRECT_CLAIM_AMOUNT = BigInt(30_000);
+export const WATER_POUR_DIRECT_CLAIM_AMOUNT_MICRO = 30_000;
+
+const DIRECT_CLAIM_USED_ABI = [
+  {
+    type: "function",
+    name: "directClaimUsed",
+    stateMutability: "view",
+    inputs: [
+      { name: "player", type: "address" },
+      { name: "claimId", type: "bytes32" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
 
 const WATER_POUR_SLUGS = new Set(["water-pour", "waterpour", "water"]);
 
@@ -48,4 +65,22 @@ export function waterPourDirectClaimId(utcDay = gameOpenClaimDayKey()): Hex {
       ["game-open", "water-pour", utcDay]
     )
   );
+}
+
+/** True once this wallet redeemed today's Water Pour claimId on the new contract. */
+export async function isWaterPourDirectClaimUsedOnChain(
+  walletAddress: string,
+  utcDay = gameOpenClaimDayKey()
+): Promise<boolean> {
+  try {
+    const used = await getCeloPublicClient().readContract({
+      address: ARCADEX_REWARDS_DIRECT_CLAIM_CONTRACT,
+      abi: DIRECT_CLAIM_USED_ABI,
+      functionName: "directClaimUsed",
+      args: [getAddress(walletAddress), waterPourDirectClaimId(utcDay)],
+    });
+    return Boolean(used);
+  } catch {
+    return false;
+  }
 }

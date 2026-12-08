@@ -32,6 +32,12 @@ import {
   ARCADEX_REWARDS_CONTRACT_ADDRESS,
   CAMPAIGN_TYPE_SHUFFLE,
 } from "@/lib/arcadex-rewards";
+import {
+  isWaterPourDirectClaimUsedOnChain,
+  isWaterPourGame,
+  WATER_POUR_DIRECT_CLAIM_AMOUNT_MICRO,
+  WATER_POUR_DIRECT_CLAIM_USDT,
+} from "@/lib/game-open-direct-claim";
 
 export class GameOpenClaimError extends Error {
   constructor(
@@ -269,8 +275,64 @@ export async function getGameOpenClaimStatus(
   walletClaimsOpen: boolean;
 }> {
   const utcDay = gameOpenClaimDayKey();
-  const amountUsdt = GAME_OPEN_CLAIM_USDT;
   const claimsOpen = await areNewGameOpenClaimsOpen();
+
+  // Water Pour: claimDirect on the new ArcadeXRewards — no SHUFFLE campaign.
+  if (isWaterPourGame(gameId, gameNameHint)) {
+    const amountUsdt = WATER_POUR_DIRECT_CLAIM_USDT;
+    if (!isWalletAddress(walletAddress)) {
+      return {
+        claimed: false,
+        amountUsdt,
+        campaignId: null,
+        utcDay,
+        payoutsEnabled: true,
+        canClaim: claimsOpen,
+        claimsOpen,
+        walletClaimsOpen: true,
+      };
+    }
+    const wallet = normalizeWalletAddress(walletAddress);
+    const walletClaimsOpen = await isWalletGameOpenClaimsOpen(wallet);
+    const ledgerStatus = await readLedgerStatus(wallet, gameId, utcDay);
+    if (ledgerStatus === "claimed") {
+      return {
+        claimed: true,
+        amountUsdt,
+        campaignId: null,
+        utcDay,
+        payoutsEnabled: true,
+        canClaim: false,
+        claimsOpen,
+        walletClaimsOpen,
+      };
+    }
+    const usedOnChain = await isWaterPourDirectClaimUsedOnChain(wallet, utcDay);
+    if (usedOnChain) {
+      return {
+        claimed: true,
+        amountUsdt,
+        campaignId: null,
+        utcDay,
+        payoutsEnabled: true,
+        canClaim: false,
+        claimsOpen,
+        walletClaimsOpen,
+      };
+    }
+    return {
+      claimed: false,
+      amountUsdt,
+      campaignId: null,
+      utcDay,
+      payoutsEnabled: true,
+      canClaim: claimsOpen && walletClaimsOpen,
+      claimsOpen,
+      walletClaimsOpen,
+    };
+  }
+
+  const amountUsdt = GAME_OPEN_CLAIM_USDT;
   const campaignId = await resolveGameOpenCampaignIdForGame(
     gameId,
     gameNameHint
@@ -524,8 +586,13 @@ export async function listGameOpenClaimStatuses(
     : true;
   const byGameId: Record<string, GameOpenClaimStatusRow> = {};
   const withCampaign: { id: string; campaignId: number }[] = [];
+  const waterPourGames: { id: string; name?: string }[] = [];
 
   for (const game of unique) {
+    if (isWaterPourGame(game.id, game.name)) {
+      waterPourGames.push(game);
+      continue;
+    }
     const campaignId = matchGameOpenCampaignId(game.id, game.name);
     if (campaignId == null) {
       byGameId[game.id] = {
@@ -544,6 +611,18 @@ export async function listGameOpenClaimStatuses(
   }
 
   if (!wallet) {
+    for (const game of waterPourGames) {
+      byGameId[game.id] = {
+        claimed: false,
+        amountUsdt: WATER_POUR_DIRECT_CLAIM_USDT,
+        campaignId: null,
+        utcDay,
+        payoutsEnabled: true,
+        canClaim: claimsOpen,
+        claimsOpen,
+        walletClaimsOpen: true,
+      };
+    }
     for (const game of withCampaign) {
       byGameId[game.id] = {
         claimed: false,
@@ -564,8 +643,39 @@ export async function listGameOpenClaimStatuses(
   const ledgerByGame = await readLedgerStatuses(
     wallet,
     utcDay,
-    withCampaign.map((game) => game.id)
+    [
+      ...withCampaign.map((game) => game.id),
+      ...waterPourGames.map((game) => game.id),
+    ]
   );
+
+  for (const game of waterPourGames) {
+    const ledger = ledgerByGame.get(game.id);
+    if (ledger === "claimed") {
+      byGameId[game.id] = {
+        claimed: true,
+        amountUsdt: WATER_POUR_DIRECT_CLAIM_USDT,
+        campaignId: null,
+        utcDay,
+        payoutsEnabled: true,
+        canClaim: false,
+        claimsOpen,
+        walletClaimsOpen,
+      };
+      continue;
+    }
+    const usedOnChain = await isWaterPourDirectClaimUsedOnChain(wallet, utcDay);
+    byGameId[game.id] = {
+      claimed: usedOnChain,
+      amountUsdt: WATER_POUR_DIRECT_CLAIM_USDT,
+      campaignId: null,
+      utcDay,
+      payoutsEnabled: true,
+      canClaim: !usedOnChain && claimsOpen && walletClaimsOpen,
+      claimsOpen,
+      walletClaimsOpen,
+    };
+  }
   const needsChain: { id: string; campaignId: number }[] = [];
   for (const game of withCampaign) {
     const ledger = ledgerByGame.get(game.id);
@@ -1011,6 +1121,8 @@ export async function markGameOpenClaimed(opts: {
   campaignId: number;
   spinTx: string;
   claimTx?: string | null;
+  /** Defaults to standard game-open micro amount; Water Pour passes 30_000. */
+  amountMicro?: number;
 }): Promise<void> {
   const wallet = normalizeWalletAddress(opts.walletAddress);
   const utcDay = gameOpenClaimDayKey();
@@ -1018,6 +1130,7 @@ export async function markGameOpenClaimed(opts: {
   dropStatusBatchCache(wallet);
   const spinTx = opts.spinTx.toLowerCase();
   const claimTx = opts.claimTx?.toLowerCase() ?? null;
+  const amountMicro = opts.amountMicro ?? GAME_OPEN_CLAIM_AMOUNT_MICRO;
 
   if (await useD1PlayerData()) {
     const db = await requireD1();
@@ -1054,14 +1167,15 @@ export async function markGameOpenClaimed(opts: {
            status = 'claimed',
            claim_tx = excluded.claim_tx,
            claimed_at = excluded.claimed_at,
-           campaign_id = excluded.campaign_id`
+           campaign_id = excluded.campaign_id,
+           amount_micro = excluded.amount_micro`
       )
       .bind(
         wallet,
         opts.gameId,
         utcDay,
         opts.campaignId,
-        GAME_OPEN_CLAIM_AMOUNT_MICRO,
+        amountMicro,
         claimTx ?? spinTx,
         claimedAt,
         claimedAt
@@ -1092,13 +1206,29 @@ export async function markGameOpenClaimed(opts: {
     gameId: opts.gameId,
     utcDay,
     campaignId: opts.campaignId,
-    amountMicro: GAME_OPEN_CLAIM_AMOUNT_MICRO,
+    amountMicro,
     status: "claimed",
     claimTx: claimTx ?? spinTx,
     spinTx,
     createdAt: reserved?.createdAt ?? existing?.createdAt ?? claimedAt,
     claimedAt,
   } satisfies GameOpenClaimRecord);
+}
+
+/** Ledger write after Water Pour claimDirect (campaignId 0 = no SHUFFLE campaign). */
+export async function markWaterPourDirectClaimed(opts: {
+  walletAddress: string;
+  gameId: string;
+  txHash: string;
+}): Promise<void> {
+  await markGameOpenClaimed({
+    walletAddress: opts.walletAddress,
+    gameId: opts.gameId,
+    campaignId: 0,
+    spinTx: opts.txHash,
+    claimTx: opts.txHash,
+    amountMicro: WATER_POUR_DIRECT_CLAIM_AMOUNT_MICRO,
+  });
 }
 
 export async function clearPendingGameOpenClaim(

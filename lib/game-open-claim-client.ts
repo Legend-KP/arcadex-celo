@@ -239,6 +239,30 @@ async function syncGameOpenClaim(opts: {
   return { ok: true, needsClaim: Boolean(data.needsClaim) };
 }
 
+async function syncWaterPourDirectClaim(opts: {
+  walletAddress: string;
+  gameId: string;
+  gameName?: string;
+  txHash: string;
+}): Promise<void> {
+  const res = await fetch("/api/game-open-claim/claim-sync", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...walletAuthHeaders(),
+    },
+    body: JSON.stringify({ ...opts, mode: "directClaim" }),
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+  };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error ?? "Could not sync direct claim.");
+  }
+}
+
 /**
  * Claim flow: server EIP-712 sign → on-chain spin → sync ledger → claim USDT.
  * Water Pour: server DirectClaim sign → single claimDirect tx (0.03 USDT).
@@ -270,6 +294,16 @@ export async function claimGameOpenReward(
       signature: prepare.signature,
       contractAddress: prepare.contractAddress,
     });
+    try {
+      await syncWaterPourDirectClaim({
+        walletAddress,
+        gameId,
+        gameName,
+        txHash,
+      });
+    } catch {
+      // On-chain payout already succeeded; ledger sync can catch up via status.
+    }
     return {
       claimed: true,
       amountUsdt: prepare.rewardUsdt,

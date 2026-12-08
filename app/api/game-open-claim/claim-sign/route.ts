@@ -127,6 +127,16 @@ export async function POST(request: Request) {
         );
       }
 
+      // Count against the shared per-wallet / daily open-claim caps.
+      await reserveGameOpenClaim({
+        walletAddress: wallet,
+        gameId,
+        campaignId: 0,
+        nonce: 0,
+        signature: "",
+        deadline: 0,
+      });
+
       const utcDay = gameOpenClaimDayKey();
       const claimId = waterPourDirectClaimId(utcDay);
       const deadline = Math.floor(Date.now() / 1000) + SIGNATURE_TTL_SEC;

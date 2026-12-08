@@ -8,8 +8,13 @@ import { verifySpinTx } from "@/lib/arcadex-rewards-verify";
 import { isGameOpenClaimEnabled } from "@/lib/feature-flags";
 import { GAME_OPEN_CLAIM_REWARD_AMOUNT } from "@/lib/game-open-claim";
 import {
+  isWaterPourDirectClaimUsedOnChain,
+  isWaterPourGame,
+} from "@/lib/game-open-direct-claim";
+import {
   GameOpenClaimError,
   markGameOpenClaimed,
+  markWaterPourDirectClaimed,
   requireGameOpenCampaign,
 } from "@/lib/game-open-claim-server";
 import {
@@ -51,13 +56,16 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       walletAddress?: string;
       gameId?: string;
+      gameName?: string;
       txHash?: string;
       campaignId?: number;
       nonce?: number;
+      mode?: string;
     };
 
     const rawWallet = body.walletAddress?.trim() ?? "";
     const gameId = body.gameId?.trim() ?? "";
+    const gameName = body.gameName?.trim() ?? "";
     const txHash = body.txHash?.trim() ?? "";
     const nonce =
       typeof body.nonce === "number" && Number.isFinite(body.nonce)
@@ -82,12 +90,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (nonce < 0) {
-      return NextResponse.json(
-        { error: "nonce is required.", code: "INVALID_NONCE" },
-        { status: 400 }
-      );
-    }
 
     const wallet = normalizeWalletAddress(rawWallet);
     const auth = await requireWalletAuth(request, wallet);
@@ -95,6 +97,38 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: auth.error, code: "UNAUTHORIZED" },
         { status: auth.status }
+      );
+    }
+
+    // Water Pour claimDirect — no SHUFFLE campaign / nonce.
+    if (body.mode === "directClaim" || isWaterPourGame(gameId, gameName)) {
+      const used = await isWaterPourDirectClaimUsedOnChain(wallet);
+      if (!used) {
+        return NextResponse.json(
+          {
+            error: "Direct claim not found on-chain for today.",
+            code: "NOT_CLAIMED_ONCHAIN",
+          },
+          { status: 400 }
+        );
+      }
+      await markWaterPourDirectClaimed({
+        walletAddress: wallet,
+        gameId,
+        txHash,
+      });
+      return NextResponse.json({
+        ok: true,
+        needsClaim: false,
+        mode: "directClaim",
+        gameId,
+      });
+    }
+
+    if (nonce < 0) {
+      return NextResponse.json(
+        { error: "nonce is required.", code: "INVALID_NONCE" },
+        { status: 400 }
       );
     }
 
