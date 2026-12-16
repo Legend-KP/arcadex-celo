@@ -60,8 +60,9 @@ ArcadeX launched on MiniPay with these five titles:
 | 21 | 2048 Bubbles | 2026-11-10 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
 | 22 | Quake Cannon | 2026-11-18 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
 | 23 | Water Sort | 2026-12-01 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
+| 24 | Protect The Planet | 2026-12-16 | [Open ArcadeX](https://link.minipay.xyz/miniapp?id=4f8ff9f8-7eee-4fc9-ba0e-aad06b094d39) |
 
-**Live titles: 23** (5 at launch + 18 after; as of 2026-12-01)
+**Live titles: 24** (5 at launch + 19 after; as of 2026-12-16)
 
 ---
 
