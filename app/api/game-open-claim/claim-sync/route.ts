@@ -7,14 +7,10 @@ import {
 import { verifySpinTx } from "@/lib/arcadex-rewards-verify";
 import { isGameOpenClaimEnabled } from "@/lib/feature-flags";
 import { GAME_OPEN_CLAIM_REWARD_AMOUNT } from "@/lib/game-open-claim";
-import {
-  isWaterPourDirectClaimUsedOnChain,
-  isWaterPourGame,
-} from "@/lib/game-open-direct-claim";
+import { gameOpensWithTxHubOnly } from "@/lib/game-open-direct-claim";
 import {
   GameOpenClaimError,
   markGameOpenClaimed,
-  markWaterPourDirectClaimed,
   requireGameOpenCampaign,
 } from "@/lib/game-open-claim-server";
 import {
@@ -100,29 +96,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // Water Pour claimDirect — no SHUFFLE campaign / nonce.
-    if (body.mode === "directClaim" || isWaterPourGame(gameId, gameName)) {
-      const used = await isWaterPourDirectClaimUsedOnChain(wallet);
-      if (!used) {
-        return NextResponse.json(
-          {
-            error: "Direct claim not found on-chain for today.",
-            code: "NOT_CLAIMED_ONCHAIN",
-          },
-          { status: 400 }
-        );
-      }
-      await markWaterPourDirectClaimed({
-        walletAddress: wallet,
-        gameId,
-        txHash,
-      });
-      return NextResponse.json({
-        ok: true,
-        needsClaim: false,
-        mode: "directClaim",
-        gameId,
-      });
+    if (body.mode === "directClaim" || gameOpensWithTxHubOnly(gameId, gameName)) {
+      return NextResponse.json(
+        {
+          error: "Water Pour opens with an ArcadeX transaction hub sign-in.",
+          code: "NO_CLAIM",
+        },
+        { status: 400 }
+      );
     }
 
     if (nonce < 0) {

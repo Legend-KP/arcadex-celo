@@ -70,7 +70,7 @@ export const DEFAULT_GAME_OPEN_CAMPAIGN_BY_SLUG: Record<string, number> = {
   "hunger-hoel": 29,
   "bee-brave": 29,
   beebrave: 29,
-  // 30 Fruit Swipe + Quake Cannon
+  // 30 Fruit Swipe + Quake Cannon + Protect The Planet
   "fruit-swipe": 30,
   fruitswipe: 30,
   "fruit-game": 30,
@@ -79,6 +79,17 @@ export const DEFAULT_GAME_OPEN_CAMPAIGN_BY_SLUG: Record<string, number> = {
   quakecannon: 30,
   quake: 30,
   cannon: 30,
+  "protect-the-planet": 30,
+  protecttheplanet: 30,
+  "protect-planet": 30,
+  protectplanet: 30,
+  "protect-the-plane": 30,
+  protecttheplane: 30,
+  "protect-plane": 30,
+  protectplane: 30,
+  "protect-plan": 30,
+  protectplan: 30,
+  "0slyr7pqawvmt2vh2x1": 30,
   // 31 Block Blast (was 18)
   "block-blast": 31,
   blockblast: 31,

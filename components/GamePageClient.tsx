@@ -24,6 +24,7 @@ import {
 } from "@/lib/arcadex-tx-hub";
 import { formatChainError } from "@/lib/celo-public-client";
 import { isGameOpenClaimEnabled } from "@/lib/feature-flags";
+import { gameOpensWithTxHubOnly } from "@/lib/game-open-direct-claim";
 import { formatGameOpenUsdt, GAME_OPEN_CLAIM_USDT } from "@/lib/game-open-claim";
 import {
   claimGameOpenReward,
@@ -227,7 +228,12 @@ export default function GamePageClient() {
   }
 
   useEffect(() => {
-    if (!isGameOpenClaimEnabled() || !walletAddress || !game?.id) {
+    if (
+      !isGameOpenClaimEnabled() ||
+      !walletAddress ||
+      !game?.id ||
+      gameOpensWithTxHubOnly(game.id, game.name)
+    ) {
       setNeedsClaim(false);
       setPendingCampaignId(null);
       setClaimStatusLoaded(true);
@@ -294,7 +300,7 @@ export default function GamePageClient() {
     return () => {
       cancelled = true;
     };
-  }, [walletAddress, game?.id]);
+  }, [walletAddress, game?.id, game?.name]);
 
   const enterGame = useCallback(async () => {
     if (!game?.id) {
@@ -328,6 +334,16 @@ export default function GamePageClient() {
         setShowConfetti(true);
         window.setTimeout(() => setShowConfetti(false), 2000);
       };
+      const txHubOnly = gameOpensWithTxHubOnly(game.id, game.name);
+
+      if (txHubOnly) {
+        if (!isArcadeXTxHubConfigured()) {
+          throw new Error("ArcadeX transaction hub is not configured.");
+        }
+        await signInOnChain(playPurpose(game.id));
+        await enterGame();
+        return;
+      }
 
       // Claim path only. Do not also send the transaction-hub sign-in.
       if (isGameOpenClaimEnabled() && mustFinishPending) {
@@ -400,6 +416,7 @@ export default function GamePageClient() {
     sparks.hasInfinite,
     sparks.available,
     game?.id,
+    game?.name,
     needsClaim,
     pendingCampaignId,
     enterGame,
@@ -525,7 +542,11 @@ export default function GamePageClient() {
           onLeaderboard={() => openLeaderboard("default")}
           starting={starting || (isGameOpenClaimEnabled() && !claimStatusLoaded)}
           sparkError={sparkError}
-          needsClaim={isGameOpenClaimEnabled() && needsClaim}
+          needsClaim={
+            isGameOpenClaimEnabled() &&
+            needsClaim &&
+            !gameOpensWithTxHubOnly(game.id, game.name)
+          }
           claimAmountLabel={claimAmountLabel}
         />
       ) : (

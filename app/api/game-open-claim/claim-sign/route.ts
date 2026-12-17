@@ -10,20 +10,11 @@ import {
   readStreakProgress,
 } from "@/lib/arcadex-rewards-verify";
 import { isGameOpenClaimEnabled } from "@/lib/feature-flags";
-import { signDirectClaim } from "@/lib/direct-claim-sign";
 import {
   GAME_OPEN_CLAIM_REWARD_AMOUNT,
   GAME_OPEN_CLAIM_USDT,
-  gameOpenClaimDayKey,
 } from "@/lib/game-open-claim";
-import {
-  ARCADEX_REWARDS_DIRECT_CLAIM_CONTRACT,
-  DIRECT_CLAIM_USDT,
-  WATER_POUR_DIRECT_CLAIM_AMOUNT,
-  WATER_POUR_DIRECT_CLAIM_USDT,
-  isWaterPourGame,
-  waterPourDirectClaimId,
-} from "@/lib/game-open-direct-claim";
+import { gameOpensWithTxHubOnly } from "@/lib/game-open-direct-claim";
 import {
   assertLiveGame,
   GameOpenClaimError,
@@ -110,62 +101,22 @@ export async function POST(request: Request) {
 
     await assertLiveGame(gameId);
 
+    if (gameOpensWithTxHubOnly(gameId, gameName)) {
+      return NextResponse.json(
+        {
+          error: "Water Pour opens with an ArcadeX transaction hub sign-in.",
+          code: "NO_CLAIM",
+        },
+        { status: 400 }
+      );
+    }
+
     const status = await getGameOpenClaimStatus(wallet, gameId, gameName);
     if (status.claimed) {
       return NextResponse.json(
         { error: "Already claimed today's open reward for this game.", code: "ALREADY_CLAIMED" },
         { status: 409 }
       );
-    }
-
-    // Water Pour: claimDirect voucher (0.003 USDT) — no spin / campaign.
-    if (isWaterPourGame(gameId, gameName)) {
-      if (!(await isGameOpenPoolOpen())) {
-        throw new GameOpenClaimError(
-          "Already reached today's claim limit.",
-          "DAILY_CAP"
-        );
-      }
-
-      // Count against the shared per-wallet / daily open-claim caps.
-      await reserveGameOpenClaim({
-        walletAddress: wallet,
-        gameId,
-        campaignId: 0,
-        nonce: 0,
-        signature: "",
-        deadline: 0,
-      });
-
-      const utcDay = gameOpenClaimDayKey();
-      const claimId = waterPourDirectClaimId(utcDay);
-      const deadline = Math.floor(Date.now() / 1000) + SIGNATURE_TTL_SEC;
-      const amount = WATER_POUR_DIRECT_CLAIM_AMOUNT;
-      const token = DIRECT_CLAIM_USDT;
-      const player = getAddress(wallet) as Address;
-
-      const signature = await signDirectClaim({
-        player,
-        token,
-        amount,
-        claimId,
-        deadline: BigInt(deadline),
-        verifyingContract: ARCADEX_REWARDS_DIRECT_CLAIM_CONTRACT,
-      });
-
-      return NextResponse.json({
-        ok: true,
-        mode: "directClaim",
-        gameId,
-        claimId,
-        token,
-        amount: amount.toString(),
-        deadline,
-        signature,
-        rewardUsdt: WATER_POUR_DIRECT_CLAIM_USDT,
-        contractAddress: ARCADEX_REWARDS_DIRECT_CLAIM_CONTRACT,
-        utcDay,
-      });
     }
 
     const campaignId = await requireGameOpenCampaign(gameId, gameName);

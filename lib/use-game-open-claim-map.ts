@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isGameOpenClaimEnabled } from "@/lib/feature-flags";
+import { gameOpensWithTxHubOnly } from "@/lib/game-open-direct-claim";
 import {
   fetchGameOpenClaimDay,
   fetchGameOpenClaimStatuses,
@@ -108,7 +109,12 @@ export function useGameOpenClaimDetails(
         Object.fromEntries(
           live.map((g) => [
             g.id,
-            { claimable: claimsOpenRef.current, claimed: false },
+            {
+              claimable:
+                claimsOpenRef.current &&
+                !gameOpensWithTxHubOnly(g.id, g.name),
+              claimed: false,
+            },
           ])
         )
       );
@@ -126,6 +132,9 @@ export function useGameOpenClaimDetails(
       const dayOpen = rows.claimsOpen;
       const walletOpen = rows.walletClaimsOpen;
       const entries = live.map((game) => {
+        if (gameOpensWithTxHubOnly(game.id, game.name)) {
+          return [game.id, { claimable: false, claimed: false }] as const;
+        }
         const status = rows.byGameId[game.id];
         if (!status) {
           return [
@@ -165,7 +174,12 @@ export function useGameOpenClaimDetails(
             Object.fromEntries(
               live.map((game) => [
                 game.id,
-                { claimable: claimsOpenRef.current, claimed: false },
+                {
+                  claimable:
+                    claimsOpenRef.current &&
+                    !gameOpensWithTxHubOnly(game.id, game.name),
+                  claimed: false,
+                },
               ])
             )
           );
@@ -203,10 +217,20 @@ export function useGameOpenClaimDetails(
 
   useEffect(() => {
     if (walletAddress || !liveKey || !isGameOpenClaimEnabled()) return;
-    const live = liveKey.split("|").map((entry) => entry.split("\0")[0]);
+    const live = liveKey.split("|").map((entry) => {
+      const [id, name] = entry.split("\0");
+      return { id, name };
+    });
     setById(
       Object.fromEntries(
-        live.map((id) => [id, { claimable: claimsOpen, claimed: false }])
+        live.map((game) => [
+          game.id,
+          {
+            claimable:
+              claimsOpen && !gameOpensWithTxHubOnly(game.id, game.name),
+            claimed: false,
+          },
+        ])
       )
     );
   }, [walletAddress, liveKey, claimsOpen]);

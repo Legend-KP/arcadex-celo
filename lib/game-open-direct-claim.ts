@@ -43,7 +43,12 @@ const DIRECT_CLAIM_USED_ABI = [
   },
 ] as const;
 
-const WATER_POUR_SLUGS = new Set(["water-pour", "waterpour", "water"]);
+const WATER_POUR_SLUGS = new Set([
+  "water-pour",
+  "waterpour",
+  "water",
+  "8bfctiknvdp1v7ocyt7m",
+]);
 
 export function isWaterPourGame(gameId: string, gameName?: string): boolean {
   const id = gameId.trim().toLowerCase();
@@ -52,6 +57,14 @@ export function isWaterPourGame(gameId: string, gameName?: string): boolean {
   }
   const nameSlug = slugifyGameName(gameName ?? "");
   return WATER_POUR_SLUGS.has(nameSlug) || nameSlug.includes("water-pour");
+}
+
+/** Water Pour opens with ArcadeXTxHub.signIn, not a game-open claim. */
+export function gameOpensWithTxHubOnly(
+  gameId: string,
+  gameName?: string
+): boolean {
+  return isWaterPourGame(gameId, gameName);
 }
 
 /**

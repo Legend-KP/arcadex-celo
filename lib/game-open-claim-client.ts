@@ -2,7 +2,6 @@
 
 import type { Address, Hex } from "viem";
 import { getAddress } from "viem";
-import { claimDirectOnChain } from "@/lib/arcadex-rewards-direct-claim";
 import {
   claimShuffleRewardOnChain,
   spinOnChain,
@@ -14,7 +13,7 @@ import {
 } from "@/lib/arcadex-rewards";
 import { getCeloPublicClient } from "@/lib/celo-public-client";
 import { GAME_OPEN_CLAIM_USDT } from "@/lib/game-open-claim";
-import { isWaterPourGame } from "@/lib/game-open-direct-claim";
+import { gameOpensWithTxHubOnly } from "@/lib/game-open-direct-claim";
 import { walletAuthHeaders } from "@/lib/wallet-session-client";
 
 export interface GameOpenClaimStatus {
@@ -239,33 +238,9 @@ async function syncGameOpenClaim(opts: {
   return { ok: true, needsClaim: Boolean(data.needsClaim) };
 }
 
-async function syncWaterPourDirectClaim(opts: {
-  walletAddress: string;
-  gameId: string;
-  gameName?: string;
-  txHash: string;
-}): Promise<void> {
-  const res = await fetch("/api/game-open-claim/claim-sync", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...walletAuthHeaders(),
-    },
-    body: JSON.stringify({ ...opts, mode: "directClaim" }),
-    cache: "no-store",
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    ok?: boolean;
-    error?: string;
-  };
-  if (!res.ok || !data.ok) {
-    throw new Error(data.error ?? "Could not sync direct claim.");
-  }
-}
-
 /**
  * Claim flow: server EIP-712 sign → on-chain spin → sync ledger → claim USDT.
- * Water Pour: server DirectClaim sign → single claimDirect tx (0.003 USDT).
+ * Water Pour has no claim; Start Game uses ArcadeXTxHub.signIn.
  */
 export async function claimGameOpenReward(
   walletAddress: string,
@@ -277,40 +252,11 @@ export async function claimGameOpenReward(
   txHash: string;
   claimTxHash?: string;
 }> {
-  let prepare = await signGameOpenClaim(walletAddress, gameId, false, gameName);
-
-  if (
-    prepare.mode === "directClaim" ||
-    isWaterPourGame(gameId, gameName)
-  ) {
-    if (!prepare.claimId || !prepare.token || !prepare.amount) {
-      throw new Error("Direct claim voucher incomplete.");
-    }
-    const { txHash } = await claimDirectOnChain({
-      token: prepare.token,
-      amount: BigInt(prepare.amount),
-      claimId: prepare.claimId,
-      deadline: BigInt(prepare.deadline),
-      signature: prepare.signature,
-      contractAddress: prepare.contractAddress,
-    });
-    try {
-      await syncWaterPourDirectClaim({
-        walletAddress,
-        gameId,
-        gameName,
-        txHash,
-      });
-    } catch {
-      // On-chain payout already succeeded; ledger sync can catch up via status.
-    }
-    return {
-      claimed: true,
-      amountUsdt: prepare.rewardUsdt,
-      txHash,
-      claimTxHash: txHash,
-    };
+  if (gameOpensWithTxHubOnly(gameId, gameName)) {
+    throw new Error("Water Pour opens with an ArcadeX transaction hub sign-in.");
   }
+
+  let prepare = await signGameOpenClaim(walletAddress, gameId, false, gameName);
 
   if (
     prepare.campaignId == null ||
