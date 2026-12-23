@@ -83,7 +83,37 @@ const ROOT_GAME_LOGOS: Record<string, string> = {
   watersort: "/games/water-logo.webp",
   "water-pour": "/games/water-logo.webp",
   waterpour: "/games/water-logo.webp",
+  pinball: "/games/pinball-logo.webp",
+  "pocket-pinball": "/games/pinball-logo.webp",
+  pocketpinball: "/games/pinball-logo.webp",
+  "poket-pinball": "/games/pinball-logo.webp",
+  poketpinball: "/games/pinball-logo.webp",
+  "7wecpanpjztb6pgjc4ca": "/games/pinball-logo.webp",
 };
+
+/**
+ * Bundled catalog thumbnails for titles whose file name differs from the
+ * name slug (e.g. "Pocket Pinball" → /thumbnails/pinball-game.webp).
+ */
+const ROOT_GAME_THUMBNAILS: Record<string, string> = {
+  pinball: "/thumbnails/pinball-game.webp",
+  "pocket-pinball": "/thumbnails/pinball-game.webp",
+  pocketpinball: "/thumbnails/pinball-game.webp",
+  "poket-pinball": "/thumbnails/pinball-game.webp",
+  poketpinball: "/thumbnails/pinball-game.webp",
+  "7wecpanpjztb6pgjc4ca": "/thumbnails/pinball-game.webp",
+};
+
+function resolveRootThumbnail(game: Game): string | null {
+  const nameSlug = slugifyGameName(game.name);
+  if (ROOT_GAME_THUMBNAILS[nameSlug]) return ROOT_GAME_THUMBNAILS[nameSlug];
+  const id = game.id.trim().toLowerCase();
+  if (id && ROOT_GAME_THUMBNAILS[id]) return ROOT_GAME_THUMBNAILS[id];
+  if (nameSlug.includes("pinball") || nameSlug.includes("poket")) {
+    return ROOT_GAME_THUMBNAILS.pinball;
+  }
+  return null;
+}
 
 /** Remote URLs stay. Local /games, /thumbnails, and /tutorials URLs must exist on disk. */
 export function isBundledOrRemoteAsset(url: string): boolean {
@@ -169,6 +199,10 @@ function resolveRootLogo(game: Game): string | null {
     return ROOT_GAME_LOGOS.water;
   }
 
+  if (nameSlug.includes("pinball") || nameSlug.includes("poket")) {
+    return ROOT_GAME_LOGOS.pinball;
+  }
+
   return null;
 }
 
@@ -186,8 +220,11 @@ export function normalizeImageAssetUrl(value: unknown): string {
   if (!trimmed) return "";
 
   // Paths and absolute URLs only — never emoji / plain text.
+  if (trimmed.startsWith("/")) {
+    // Admin entries are often pasted with Windows separators (/games\x.webp).
+    return trimmed.replace(/\\/g, "/");
+  }
   if (
-    trimmed.startsWith("/") ||
     trimmed.startsWith("https://") ||
     trimmed.startsWith("http://") ||
     trimmed.startsWith("data:image/")
@@ -207,8 +244,10 @@ export function normalizeVideoAssetUrl(value: unknown): string {
   const trimmed = value.trim();
   if (!trimmed) return "";
 
+  if (trimmed.startsWith("/")) {
+    return trimmed.replace(/\\/g, "/");
+  }
   if (
-    trimmed.startsWith("/") ||
     trimmed.startsWith("https://") ||
     trimmed.startsWith("http://") ||
     trimmed.startsWith("data:video/")
@@ -595,6 +634,8 @@ export function gameAssetCandidates(
   // Prefer bundled assets so they show even when remote URLs fail.
   if (kind === "logo") {
     push(resolveRootLogo(game) ?? undefined);
+  } else {
+    push(resolveRootThumbnail(game) ?? undefined);
   }
 
   if (localFolder) {

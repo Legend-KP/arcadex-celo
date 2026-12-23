@@ -90,9 +90,15 @@ export const DEFAULT_GAME_OPEN_CAMPAIGN_BY_SLUG: Record<string, number> = {
   "protect-plan": 30,
   protectplan: 30,
   "0slyr7pqawvmt2vh2x1": 30,
-  // 31 Block Blast (was 18)
+  // 31 Block Blast (was 18) + Pocket Pinball
   "block-blast": 31,
   blockblast: 31,
+  pinball: 31,
+  "pocket-pinball": 31,
+  pocketpinball: 31,
+  "poket-pinball": 31,
+  poketpinball: 31,
+  "7wecpanpjztb6pgjc4ca": 31,
   // 32 Knife Throw (was Line Link)
   "knife-throw": 32,
   knifethrow: 32,

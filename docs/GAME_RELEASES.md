@@ -72,6 +72,7 @@ ArcadeX launched on MiniPay with these five titles:
 | --- | --- |
 | Defend the Tower | 2026-10-02 |
 | Restaurant Empire | 2026-10-02 |
+| Pocket Pinball | 2026-12-02 |
 
 ---
 
