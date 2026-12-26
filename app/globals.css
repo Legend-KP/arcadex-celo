@@ -21350,3 +21350,11 @@ a { color: inherit; text-decoration: none; }
 .test-access-item__open:hover {
   filter: brightness(1.06);
 }
+
+.spark-shop-card.spark-shop-card--sale {
+  padding-top: 38px;
+}
+
+.spark-shop-card--sale .spark-shop-card__was {
+  color: #64748b;
+}
